@@ -1,0 +1,31 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo test --lib
+      - run: cargo build --release --target wasm32-unknown-unknown
+      - run: |
+          mkdir dist
+          cp web/index.html target/wasm32-unknown-unknown/release/race-game.wasm dist/
+          curl -fsSL https://not-fl3.github.io/miniquad-samples/mq_js_bundle.js -o dist/mq_js_bundle.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kor-viraj-web
+          path: dist
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker run --rm -v "$PWD:/root/src" -w /root/src notfl3/cargo-apk cargo quad-apk build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kor-viraj-apk
+          path: target/android-artifacts/release/apk/*.apk

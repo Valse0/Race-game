@@ -1,0 +1,20 @@
+[package]
+name = "race-game"
+version = "0.1.0"
+edition = "2021"
+description = "Kör Viraj: gece yolunda risk oyunu"
+
+[dependencies]
+macroquad = "0.4"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+
+[package.metadata.android]
+package_name = "com.valse0.korviraj"
+label = "Kor Viraj"
+build_targets = ["aarch64-linux-android", "armv7-linux-androideabi"]
+target_sdk_version = 34
+min_sdk_version = 26
