@@ -24,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # cargo-quad-apk v4 kilit dosyasını okuyamıyor, imajdaki Rust da eski.
+      - run: rm Cargo.lock
       # Docker imajındaki Rust eski; kütüphaneler için güncel sürüm kuruluyor.
       - run: >
           docker run --rm -v "$PWD:/root/src" -w /root/src notfl3/cargo-apk
