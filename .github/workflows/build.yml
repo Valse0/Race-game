@@ -22,6 +22,8 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       # cargo-quad-apk v4 kilit dosyasını okuyamıyor, imajdaki Rust da eski.
@@ -46,3 +48,12 @@ jobs:
         with:
           name: kor-viraj-apk
           path: target/android-artifacts/release/apk/*.apk
+      # Zip'siz, telefondan doğrudan indirilebilen test sürümü.
+      - name: Test sürümünü yayınla
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp target/android-artifacts/release/apk/race-game.apk kor-viraj.apk
+          gh release view test >/dev/null 2>&1 || gh release create test --prerelease --title "Kör Viraj test sürümü" --notes "En son test APK'sı."
+          gh release upload test kor-viraj.apk --clobber
