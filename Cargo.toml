@@ -16,5 +16,6 @@ strip = true
 package_name = "com.valse0.korviraj"
 label = "Kor Viraj"
 build_targets = ["aarch64-linux-android", "armv7-linux-androideabi"]
-target_sdk_version = 34
+# 30+ kuralları (sıkıştırılmamış resources.arsc, android:exported) bu araçta yok.
+target_sdk_version = 29
 min_sdk_version = 26
