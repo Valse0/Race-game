@@ -2,7 +2,7 @@
 name = "race-game"
 version = "0.1.0"
 edition = "2021"
-description = "Kör Viraj: gece yolunda risk oyunu"
+description = "Renk Turu: gri şehri boyayan arabalar"
 
 [dependencies]
 macroquad = "0.4"
@@ -13,8 +13,8 @@ lto = true
 strip = true
 
 [package.metadata.android]
-package_name = "com.valse0.korviraj"
-label = "Kor Viraj"
+package_name = "com.valse0.renkturu"
+label = "Renk Turu"
 build_targets = ["aarch64-linux-android", "armv7-linux-androideabi"]
 # 30+ kuralları (sıkıştırılmamış resources.arsc, android:exported) bu araçta yok.
 target_sdk_version = 29

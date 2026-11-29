@@ -1,3 +1,4 @@
-//! Kör Viraj oyun kuralları. Çizimden bağımsızdır, bu yüzden test edilebilir.
+//! Renk Turu oyun kuralları ve bölümleri.
 pub mod game;
-pub mod road;
+pub mod levels;
+pub mod solver;

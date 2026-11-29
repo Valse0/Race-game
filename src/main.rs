@@ -1,249 +1,345 @@
-//! Çizim ve girdi.
+//! Renk Turu: ekranlar ve girdi.
+mod draw;
+mod scene;
+
 use macroquad::prelude::*;
-use race_game::game::{End, Event, Game, BAY_OFFSET, CAR_HALF};
-use race_game::road::{ROAD_HALF, WIDTH};
+use race_game::game::{Event, Game, Refusal, Status, Tap};
+use race_game::levels::{self, LEVELS};
+use race_game::solver::best_tap;
 
-const HEIGHT: f32 = 800.0;
-const CAR_Y: f32 = 620.0;
-const BUTTON: (f32, f32, f32, f32) = (150.0, 718.0, 180.0, 62.0);
+use draw::{fade, hex, mix, round_points, Canvas, Weight, HEIGHT, WIDTH};
+use scene::*;
 
-const CYAN: Color = Color::new(0.15, 0.95, 1.0, 1.0);
-const PINK: Color = Color::new(1.0, 0.2, 0.6, 1.0);
-const GOLD: Color = Color::new(1.0, 0.82, 0.2, 1.0);
+const RESTART: Vec2 = Vec2::new(46.0, 52.0);
+const MENU: Vec2 = Vec2::new(434.0, 52.0);
+/// Bölüm sonu düğmeleri: (merkez, boyut).
+const PRIMARY: (Vec2, Vec2) = (Vec2::new(240.0, 744.0), Vec2::new(270.0, 56.0));
+const AGAIN: (Vec2, Vec2) = (Vec2::new(172.0, 810.0), Vec2::new(124.0, 44.0));
+const BACK: (Vec2, Vec2) = (Vec2::new(308.0, 810.0), Vec2::new(124.0, 44.0));
+const CARD_X: [f32; 3] = [98.0, 240.0, 382.0];
+const CARD_Y: f32 = 702.0;
 
-/// 480x800 sanal ekranı pencereye sığdırır.
-struct View {
-    scale: f32,
-    x: f32,
-    y: f32,
-    font: Font,
+fn inside(p: Vec2, (center, size): (Vec2, Vec2)) -> bool {
+    let d = (p - center).abs();
+    d.x <= size.x / 2.0 && d.y <= size.y / 2.0
 }
 
-impl View {
-    fn fit(&mut self) {
-        self.scale = (screen_width() / WIDTH).min(screen_height() / HEIGHT);
-        self.x = (screen_width() - WIDTH * self.scale) / 2.0;
-        self.y = (screen_height() - HEIGHT * self.scale) / 2.0;
+struct Play {
+    level: usize,
+    game: Game,
+    fx: Fx,
+    message: (&'static str, f32),
+    ended: Option<f32>,
+    taps: u32,
+    parked_before: bool,
+    /// İlk bölümde parlatılan dokunuş. `None`: henüz hesaplanmadı.
+    hint: Option<Option<Tap>>,
+}
+
+impl Play {
+    fn new(level: usize) -> Self {
+        let game = levels::build(level);
+        let fx = Fx::new(&game);
+        let message = if level == 0 { ("Öndeki bir arabaya dokun", f32::MAX) } else { ("", 0.0) };
+        Play { level, game, fx, message, ended: None, taps: 0, parked_before: false, hint: None }
     }
-    fn point(&self, x: f32, y: f32) -> Vec2 {
-        vec2(self.x + x * self.scale, self.y + y * self.scale)
+
+    fn say(&mut self, text: &'static str, until: f32) {
+        self.message = (text, until);
     }
-    fn to_virtual(&self, p: Vec2) -> Vec2 {
-        vec2((p.x - self.x) / self.scale, (p.y - self.y) / self.scale)
+
+    fn tap(&mut self, tap: Tap, now: f32) {
+        match self.game.tap(tap) {
+            Ok(car) => {
+                self.fx.launch(car, tap_center(tap), now);
+                self.taps += 1;
+                self.hint = None;
+                if self.level == 0 && self.taps == 1 {
+                    self.say("Yalnızca önü açık, kendi rengini boyar", now + 4.0);
+                }
+            }
+            Err(Refusal::LoopFull) => self.say("Döngü dolu, bir araba çıksın", now + 1.6),
+            Err(Refusal::Nothing) => {}
+        }
     }
-    fn rect(&self, x: f32, y: f32, w: f32, h: f32, color: Color) {
-        let p = self.point(x, y);
-        draw_rectangle(p.x, p.y, w * self.scale, h * self.scale, color);
+
+    fn step(&mut self, dt: f32, now: f32) {
+        let events = self.game.update(dt);
+        self.fx.handle(&self.game, &events, now);
+        for event in events {
+            if let Event::Parked { idle, .. } = event {
+                if !self.parked_before {
+                    self.say("Boyası kalan cepte bekler: tekrar dokun", now + 3.5);
+                } else if idle {
+                    self.say("O rengin önü henüz kapalı", now + 2.0);
+                }
+                self.parked_before = true;
+            }
+        }
+        self.fx.update(&self.game, dt, now);
+        if self.game.status != Status::Playing && self.ended.is_none() {
+            self.ended = Some(now);
+            self.hint = Some(None);
+        }
+        if self.level == 0 && self.taps < 4 && self.game.runners.is_empty() && self.hint.is_none() {
+            self.hint = Some(best_tap(&self.game));
+        }
     }
-    /// `x` yazının ortasıdır.
-    fn text(&self, text: &str, x: f32, y: f32, size: f32, color: Color) {
-        let font_size = (size * self.scale).max(1.0) as u16;
-        let m = measure_text(text, Some(&self.font), font_size, 1.0);
-        let p = self.point(x, y);
-        let params = TextParams { font: Some(&self.font), font_size, color, ..Default::default() };
-        draw_text_ex(text, p.x - m.width / 2.0, p.y, params);
+
+    /// Bölüm sonu paneli ne zaman açılır.
+    fn panel_open(&self, now: f32) -> bool {
+        let wait = if self.game.status == Status::Won { 1.6 } else { 0.5 };
+        self.ended.is_some_and(|at| now - at > wait)
     }
 }
 
-struct Input {
-    steer: f32,
-    lights: bool,
-    tap: bool,
+/// Menüdeki kendi kendine oynayan küçük gösteri.
+struct Demo {
+    game: Game,
+    fx: Fx,
+    next_tap: f32,
 }
 
-fn read_input(view: &View) -> Input {
-    // (konum, bu karede mi basıldı)
-    let mut pointers: Vec<(Vec2, bool)> = touches()
-        .iter()
-        .filter(|t| !matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled))
-        .map(|t| (view.to_virtual(t.position), t.phase == TouchPhase::Started))
-        .collect();
-    if touches().is_empty() && is_mouse_button_down(MouseButton::Left) {
-        let pressed = is_mouse_button_pressed(MouseButton::Left);
-        pointers.push((view.to_virtual(mouse_position().into()), pressed));
+impl Demo {
+    fn new(now: f32) -> Self {
+        let game = levels::build(0);
+        let fx = Fx::new(&game);
+        Demo { game, fx, next_tap: now + 0.5 }
     }
 
-    let mut input = Input {
-        steer: 0.0,
-        lights: is_key_pressed(KeyCode::Space),
-        tap: is_key_pressed(KeyCode::Space) || is_key_pressed(KeyCode::Enter),
+    fn step(&mut self, dt: f32, now: f32) {
+        if now >= self.next_tap && self.game.runners.len() < 2 {
+            if let Some(tap) = best_tap(&self.game) {
+                if let Ok(car) = self.game.tap(tap) {
+                    let start = path_point(self.game.track(), -self.game.track().entry()).0;
+                    self.fx.launch(car, start, now);
+                }
+            }
+            self.next_tap = now + 1.1;
+        }
+        let events = self.game.update(dt);
+        self.fx.handle(&self.game, &events, now);
+        self.fx.update(&self.game, dt, now);
+        // Şehir bitince kısa bir kutlamadan sonra baştan.
+        let finished = self.fx.won_at.is_some_and(|at| now - at > 3.0);
+        let stuck = self.game.runners.is_empty() && best_tap(&self.game).is_none();
+        if finished || self.game.status == Status::Lost || (stuck && self.game.status == Status::Playing) {
+            *self = Demo::new(now);
+        }
+    }
+}
+
+fn round_button(canvas: &Canvas, at: Vec2, back: Color) {
+    canvas.circle(at, 23.0, INK);
+    canvas.circle(at, 21.0, back);
+}
+
+fn draw_hud(canvas: &Canvas, play: &Play, back: Color) {
+    // Yeniden başlat: açık halka ve ok ucu.
+    round_button(canvas, RESTART, back);
+    let at = |a: f32| RESTART + Vec2::from_angle(a) * 9.5;
+    let (from, to) = (-0.6_f32, 4.4_f32);
+    for i in 0..18 {
+        let step = (to - from) / 18.0;
+        canvas.line(at(from + step * i as f32), at(from + step * (i + 1) as f32), 2.4, INK);
+    }
+    let tip = at(to);
+    let forward = Vec2::from_angle(to + std::f32::consts::FRAC_PI_2);
+    canvas.fill(&[tip + forward * 6.0, tip + forward.perp() * 5.0, tip - forward.perp() * 5.0], INK);
+
+    round_button(canvas, MENU, back);
+    for dy in [-6.0, 0.0, 6.0] {
+        canvas.line(MENU + vec2(-9.0, dy), MENU + vec2(9.0, dy), 2.2, INK);
+    }
+
+    canvas.spaced(LEVELS[play.level].name, vec2(86.0, 52.0), 30.0, 4.0, INK, Weight::Light);
+
+    let progress = 1.0 - play.game.board.left() as f32 / play.game.board.cells() as f32;
+    let (x, y, w) = (86.0, 70.0, 250.0);
+    canvas.round_rect(vec2(x + w / 2.0, y), vec2(w, 12.0), 6.0, INK);
+    canvas.round_rect(vec2(x + w / 2.0, y), vec2(w - 3.0, 9.0), 4.5, back);
+    if progress > 0.0 {
+        let fill = ((w - 6.0) * progress).max(6.0);
+        canvas.round_rect(vec2(x + 3.0 + fill / 2.0, y), vec2(fill, 6.0), 3.0, road_color(vec2(240.0, 316.0)));
+    }
+    let percent = format!("%{}", (progress * 100.0).floor() as u32);
+    canvas.text_left(&percent, vec2(x + w + 10.0, y + 5.5), 16.0, SOFT, Weight::Bold);
+}
+
+fn pill(canvas: &Canvas, text: &str, (center, size): (Vec2, Vec2), primary: bool) {
+    let shape = round_points(center, size, size.y / 2.0, 0.0);
+    canvas.shadow(&shape, vec2(10.0, 12.0), 0.1);
+    if primary {
+        canvas.fill(&shape, INK);
+    } else {
+        canvas.fill(&shape, hex(0xECEAF2));
+    }
+    let color = if primary { WHITE } else { INK };
+    canvas.spaced_center(text, center + vec2(0.0, 6.0), 16.0, 2.0, color, Weight::Bold);
+}
+
+fn draw_end(canvas: &Canvas, play: &Play, now: f32) {
+    let won = play.game.status == Status::Won;
+    let wait = if won { 1.6 } else { 0.5 };
+    let t = ((now - play.ended.unwrap_or(now) - wait) / 0.3).clamp(0.0, 1.0);
+    canvas.round_rect(vec2(240.0, 712.0), vec2(448.0, 296.0), 28.0, fade(WHITE, t * 0.97));
+    if t < 1.0 {
+        return;
+    }
+    let title = if won { "ŞEHİR UYANDI" } else { "CEP DOLDU" };
+    canvas.spaced_center(title, vec2(240.0, 616.0), 30.0, 4.0, INK, Weight::Light);
+    if won {
+        for i in 0..3 {
+            let earned = i < play.game.stars();
+            let color = if earned { hex(0xF7C443) } else { hex(0xE3E0EA) };
+            let lift = if i == 1 { 8.0 } else { 0.0 };
+            draw_star(canvas, vec2(192.0 + 48.0 * i as f32, 668.0 - lift), 22.0, color);
+        }
+        let note = format!("Cepte en çok {} araba bekledi", play.game.peak_pocket);
+        canvas.text(&note, vec2(240.0, 706.0), 15.0, SOFT, Weight::Light);
+    } else {
+        canvas.text("Bir araba daha sığmadı.", vec2(240.0, 658.0), 17.0, SOFT, Weight::Light);
+        canvas.text("Sıradaki renklerin önü açık mı, önce ona bak.", vec2(240.0, 684.0), 15.0, SOFT, Weight::Light);
+    }
+    let primary = match (won, play.level + 1 < LEVELS.len()) {
+        (true, true) => "SONRAKİ BÖLÜM",
+        (true, false) => "BÖLÜMLER",
+        (false, _) => "TEKRAR DENE",
     };
-    if is_key_down(KeyCode::Left) || is_key_down(KeyCode::A) {
-        input.steer -= 1.0;
+    pill(canvas, primary, PRIMARY, true);
+    if won {
+        pill(canvas, "TEKRAR", AGAIN, false);
+        pill(canvas, "MENÜ", BACK, false);
+    } else {
+        pill(canvas, "MENÜ", (vec2(240.0, 810.0), BACK.1), false);
     }
-    if is_key_down(KeyCode::Right) || is_key_down(KeyCode::D) {
-        input.steer += 1.0;
+}
+
+fn draw_title(canvas: &Canvas, demo: &Demo, best: &[u32], now: f32) {
+    canvas.spaced_center("RENK TURU", vec2(240.0, 60.0), 42.0, 7.0, INK, Weight::Light);
+    canvas.text("gri şehri boyayan arabalar", vec2(240.0, 86.0), 15.0, SOFT, Weight::Light);
+
+    draw_road(canvas);
+    draw_city(canvas, &demo.game, &demo.fx, now);
+    draw_traffic(canvas, &demo.game, &demo.fx, now);
+
+    for (i, line) in [
+        "Öndeki arabaya dokun, şehrin çevresini dönsün.",
+        "Yalnızca önü açık, kendi rengindeki binayı boyar.",
+        "Boyası kalan cebe girer. Cep taşarsa kaybedersin.",
+    ]
+    .iter()
+    .enumerate()
+    {
+        canvas.text(line, vec2(240.0, 576.0 + 23.0 * i as f32), 16.0, INK, Weight::Light);
     }
-    let (bx, by, bw, bh) = BUTTON;
-    for (p, pressed) in pointers {
-        input.tap |= pressed;
-        if Rect::new(bx, by, bw, bh).contains(p) {
-            input.lights |= pressed;
-        } else {
-            input.steer += if p.x < WIDTH / 2.0 { -1.0 } else { 1.0 };
+
+    for (i, level) in LEVELS.iter().enumerate() {
+        let center = vec2(CARD_X[i], CARD_Y);
+        let shape = round_points(center, vec2(128.0, 106.0), 20.0, 0.0);
+        canvas.shadow(&shape, vec2(14.0, 18.0), 0.1);
+        canvas.fill(&shape, WHITE);
+        let color = road_color(vec2(60.0 + 180.0 * i as f32, 316.0));
+        canvas.text(&(i + 1).to_string(), center + vec2(0.0, -6.0), 38.0, mix(color, INK, 0.2), Weight::Bold);
+        canvas.spaced_center(level.name, center + vec2(0.0, 18.0), 13.0, 2.0, INK, Weight::Bold);
+        for star in 0..3 {
+            let color = if (star as u32) < best[i] { hex(0xF7C443) } else { hex(0xE3E0EA) };
+            draw_star(canvas, center + vec2(-18.0 + 18.0 * star as f32, 36.0), 7.0, color);
         }
     }
-    input
-}
-
-fn draw_world(view: &View, game: &Game) {
-    view.rect(0.0, 0.0, WIDTH, HEIGHT, Color::new(0.015, 0.015, 0.04, 1.0));
-    let sight = if game.dim { 170.0 } else { 460.0 };
-    let step = 4.0;
-    let mut y = 0.0;
-    while y < HEIGHT {
-        let ahead = CAR_Y - y;
-        let d = game.distance + ahead;
-        // Görüş sınırında yumuşakça kararır.
-        let light = ((sight - ahead) / 90.0).clamp(0.0, 1.0);
-        if light > 0.0 {
-            let c = game.road.center(d);
-            let shade = |color: Color| Color::new(color.r, color.g, color.b, color.a * light);
-            view.rect(c - ROAD_HALF, y, ROAD_HALF * 2.0, step + 1.0, shade(Color::new(0.11, 0.11, 0.17, 1.0)));
-            view.rect(c - ROAD_HALF - 4.0, y, 5.0, step + 1.0, shade(CYAN));
-            view.rect(c + ROAD_HALF - 1.0, y, 5.0, step + 1.0, shade(PINK));
-            if d.rem_euclid(80.0) < 40.0 {
-                view.rect(c - 2.0, y, 4.0, step + 1.0, shade(Color::new(0.8, 0.8, 0.9, 0.5)));
-            }
-            // İstasyon cebi
-            let to_station = game.station.distance - d;
-            if (0.0..220.0).contains(&to_station) {
-                let width = ROAD_HALF - BAY_OFFSET;
-                let left = if game.station.side > 0.0 { c + BAY_OFFSET } else { c - ROAD_HALF };
-                let alpha = if to_station < 12.0 { 0.9 } else { 0.35 };
-                view.rect(left, y, width, step + 1.0, shade(Color::new(GOLD.r, GOLD.g, GOLD.b, alpha)));
-            }
-        }
-        y += step;
-    }
-
-    // Araba
-    let x = game.car_x;
-    view.rect(x - CAR_HALF, CAR_Y - 28.0, CAR_HALF * 2.0, 56.0, Color::new(0.9, 0.92, 1.0, 1.0));
-    view.rect(x - 11.0, CAR_Y - 12.0, 22.0, 22.0, Color::new(0.1, 0.15, 0.3, 1.0));
-    view.rect(x - 15.0, CAR_Y + 22.0, 8.0, 6.0, RED);
-    view.rect(x + 7.0, CAR_Y + 22.0, 8.0, 6.0, RED);
-    let lamp = if game.dim { GRAY } else { Color::new(1.0, 1.0, 0.6, 1.0) };
-    view.rect(x - 15.0, CAR_Y - 30.0, 8.0, 5.0, lamp);
-    view.rect(x + 7.0, CAR_Y - 30.0, 8.0, 5.0, lamp);
-}
-
-fn draw_hud(view: &View, game: &Game, message: &str) {
-    view.text(&format!("KASA {}", game.banked), 90.0, 40.0, 24.0, GOLD);
-    view.text(&format!("{:.0} sn", game.time_left.ceil()), 420.0, 40.0, 24.0, WHITE);
-    view.text(&format!("RİSKTE {}", game.pot as u32), 240.0, 82.0, 34.0, PINK);
-    let bonus = if game.dim { " · far x3" } else { "" };
-    view.text(&format!("çarpan x{}{bonus}", game.multiplier), 240.0, 110.0, 20.0, CYAN);
-
-    // İstasyon karardayken de duyurulur ki oyuncu plan yapabilsin.
-    if game.station.distance - game.distance < 1100.0 {
-        let side = if game.station.side > 0.0 { "SAĞDA  >>" } else { "<<  SOLDA" };
-        view.text(&format!("İSTASYON {side}"), 240.0, 148.0, 24.0, GOLD);
-    }
-    view.text(message, 240.0, 190.0, 26.0, WHITE);
-
-    let (bx, by, bw, bh) = BUTTON;
-    let fill = if game.dim { Color::new(0.5, 0.1, 0.35, 0.9) } else { Color::new(0.1, 0.3, 0.4, 0.9) };
-    view.rect(bx, by, bw, bh, fill);
-    let label = if game.dim { "FAR: KISIK" } else { "FAR: AÇIK" };
-    view.text(label, bx + bw / 2.0, by + 40.0, 22.0, WHITE);
-}
-
-fn panel(view: &View, lines: &[(&str, f32, Color)]) {
-    view.rect(0.0, 0.0, WIDTH, HEIGHT, Color::new(0.0, 0.0, 0.0, 0.82));
-    let mut y = 220.0;
-    for (text, size, color) in lines {
-        view.text(text, 240.0, y, *size, *color);
-        y += size + 24.0;
-    }
+    canvas.text("Başlamak için bir bölüm seç", vec2(240.0, 798.0), 15.0, SOFT, Weight::Light);
 }
 
 fn window() -> Conf {
     Conf {
-        window_title: "Kör Viraj".to_owned(),
-        window_width: 480,
-        window_height: 800,
+        window_title: "Renk Turu".to_owned(),
+        window_width: WIDTH as i32,
+        window_height: HEIGHT as i32,
         high_dpi: true,
+        // Bazı Android cihazlar kenar yumuşatmalı yüzey açamıyor.
+        sample_count: if cfg!(target_os = "android") { 1 } else { 4 },
         ..Default::default()
     }
 }
 
-enum Screen {
-    Menu,
-    Playing,
-    Over(f32),
-}
-
 #[macroquad::main(window)]
 async fn main() {
-    let font = load_ttf_font_from_bytes(include_bytes!("../assets/DejaVuSans-Bold.ttf"))
-        .expect("yazı tipi yüklenemedi");
-    let mut view = View { scale: 1.0, x: 0.0, y: 0.0, font };
-    let mut seed = macroquad::miniquad::date::now() as u64;
-    let mut game = Game::new(seed);
-    let mut screen = Screen::Menu;
-    let mut best = 0;
-    let mut message = (String::new(), 0.0_f32);
+    let mut canvas = Canvas::new();
+    let mut demo = Demo::new(0.0);
+    let mut play: Option<Play> = None;
+    let mut best = [0; LEVELS.len()];
 
     loop {
-        view.fit();
-        let dt = get_frame_time().min(1.0 / 30.0);
-        let input = read_input(&view);
-        clear_background(BLACK);
+        canvas.fit();
+        let now = get_time() as f32;
+        // Sekme arka plandayken biriken süre arabaları sıçratmasın.
+        let dt = get_frame_time().min(1.0 / 20.0);
+        let tapped = is_mouse_button_pressed(MouseButton::Left).then(|| canvas.pointer());
+        // Dokunuşun ekran değiştirmesi bu karede çizimden sonra uygulanır.
+        let mut go: Option<Option<usize>> = None;
 
-        match screen {
-            Screen::Menu => {
-                draw_world(&view, &game);
-                panel(&view, &[
-                    ("KÖR VİRAJ", 52.0, CYAN),
-                    ("Sağa / sola basılı tut: direksiyon", 19.0, WHITE),
-                    ("Far kıs: 3 kat puan, az görüş", 19.0, PINK),
-                    ("İstasyon cebine gir: puan kasaya", 19.0, GOLD),
-                    ("Geç git: çarpan büyür", 19.0, GOLD),
-                    ("Çarparsan ya da süre biterse", 19.0, WHITE),
-                    ("kasada olmayan puan yanar!", 19.0, WHITE),
-                    ("BAŞLAMAK İÇİN DOKUN", 24.0, CYAN),
-                ]);
-                if input.tap {
-                    screen = Screen::Playing;
+        match &mut play {
+            None => {
+                demo.step(dt, now);
+                let back = background(demo.fx.day);
+                clear_background(back);
+                draw_title(&canvas, &demo, &best, now);
+                if let Some(p) = tapped {
+                    let card = (0..LEVELS.len()).find(|&i| inside(p, (vec2(CARD_X[i], CARD_Y), vec2(132.0, 110.0))));
+                    go = card.map(Some);
                 }
             }
-            Screen::Playing => {
-                if input.lights {
-                    game.dim = !game.dim;
-                }
-                match game.update(dt, input.steer) {
-                    Some(Event::Banked(amount)) => message = (format!("+{amount} KASADA"), 1.5),
-                    Some(Event::Passed) => message = (format!("ÇARPAN x{}", game.multiplier), 1.5),
-                    Some(Event::Ended(_)) => {
-                        best = best.max(game.banked);
-                        screen = Screen::Over(0.0);
+            Some(play) => {
+                if let Some(p) = tapped {
+                    if p.distance(RESTART) < 32.0 {
+                        go = Some(Some(play.level));
+                    } else if p.distance(MENU) < 32.0 {
+                        go = Some(None);
+                    } else if play.panel_open(now - 0.3) {
+                        let won = play.game.status == Status::Won;
+                        if inside(p, PRIMARY) {
+                            go = Some(match (won, play.level + 1 < LEVELS.len()) {
+                                (true, true) => Some(play.level + 1),
+                                (true, false) => None,
+                                (false, _) => Some(play.level),
+                            });
+                        } else if won && inside(p, AGAIN) {
+                            go = Some(Some(play.level));
+                        } else if (won && inside(p, BACK)) || (!won && inside(p, (vec2(240.0, 810.0), BACK.1))) {
+                            go = Some(None);
+                        }
+                    } else if let Some(tap) = tap_at(p) {
+                        play.tap(tap, now);
                     }
-                    None => {}
                 }
-                message.1 -= dt;
-                draw_world(&view, &game);
-                draw_hud(&view, &game, if message.1 > 0.0 { &message.0 } else { "" });
-            }
-            Screen::Over(waited) => {
-                draw_world(&view, &game);
-                let title = if game.over == Some(End::Crash) { "ÇARPTIN!" } else { "SÜRE BİTTİ" };
-                panel(&view, &[
-                    (title, 46.0, PINK),
-                    (&format!("Kasa: {}", game.banked), 34.0, GOLD),
-                    (&format!("Yanan: {}", game.pot as u32), 24.0, GRAY),
-                    (&format!("En iyi: {best}"), 24.0, WHITE),
-                    ("TEKRAR İÇİN DOKUN", 24.0, CYAN),
-                ]);
-                // Kazara hemen geçilmesin.
-                screen = Screen::Over(waited + dt);
-                if waited > 0.8 && input.tap {
-                    seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
-                    game = Game::new(seed);
-                    message.1 = 0.0;
-                    screen = Screen::Playing;
+                play.step(dt, now);
+                if play.game.status == Status::Won {
+                    best[play.level] = best[play.level].max(play.game.stars());
+                }
+
+                let back = background(play.fx.day);
+                clear_background(back);
+                draw_road(&canvas);
+                draw_city(&canvas, &play.game, &play.fx, now);
+                draw_dock(&canvas, &play.game, &play.fx, now, play.hint.flatten(), back);
+                draw_traffic(&canvas, &play.game, &play.fx, now);
+                draw_hud(&canvas, play, back);
+                if now < play.message.1 && play.ended.is_none() {
+                    canvas.text(play.message.0, vec2(240.0, 655.0), 16.0, INK, Weight::Light);
+                }
+                if play.panel_open(now) {
+                    draw_end(&canvas, play, now);
                 }
             }
+        }
+
+        match go {
+            Some(Some(level)) => play = Some(Play::new(level)),
+            Some(None) => {
+                play = None;
+                demo = Demo::new(now);
+            }
+            None => {}
         }
         next_frame().await
     }

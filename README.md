@@ -1,20 +1,19 @@
-# Kör Viraj
+# Renk Turu
 
-Rust + macroquad ile dikey ekran gece sürüşü. Bir tur 90 saniye.
+Gri şehri boyayan arabalar. Dikey ekran döngü bulmacası (Rust + macroquad).
 
-## Kurallar
-- Ekranın sağına / soluna basılı tut (klavye: ok tuşları veya A / D).
-- **Far kıs** (alttaki düğme veya boşluk): 3 kat puan, kısa görüş.
-- **İstasyon:** parlayan cebe girersen riskteki puan kasaya geçer, geçip gidersen çarpan büyür.
-- Çarparsan ya da süre biterse yalnızca kasadaki puan kalır.
+**Oyna:** https://valse0.github.io/Race-game/
+
+Kurallar ve plan: [docs/TASARIM.md](docs/TASARIM.md)
 
 ## Çalıştırma
     cargo run --release
     cargo test
 
 ## Derlemeler
-GitHub > Actions > son "build" çalışması > Artifacts:
-- `kor-viraj-web`: zip dosyasını itch.io'ya "HTML" olarak yükle.
-- `kor-viraj-apk`: telefona kurulacak APK.
+- Web: `main` güncellenince GitHub Pages'e gider. itch.io için Actions'taki `renk-turu-web` dosyası kullanılır.
+- Android: [renk-turu.apk](https://github.com/Valse0/Race-game/releases/download/test/renk-turu.apk)
 
-Yazı tipi: DejaVu Sans Bold (lisans: `assets/DejaVu-LICENSE.txt`).
+İlk deneme olan "Kör Viraj" git geçmişindedir.
+
+Yazı tipi: DM Sans (SIL Open Font License, `assets/DMSans-OFL.txt`).
