@@ -1,68 +1,91 @@
-# Renk Turu: kurallar ve plan
+# Renk Turu: tasarım ve plan (v2)
 
-Rengi solmuş bir şehrin çevresinde dönen arabalar binaları yeniden boyar.
-Tür olarak döngü / konveyör bulmacalarından (ör. Pixel Flow) uyarlanmıştır;
-fark, blok yok etmek yerine şehrin canlanmasıdır.
+Rengi solmuş bir İstanbul'un çevresinde dönen arabalar binaları yeniden boyar.
+Her bölümün sonunda şehirde bir resim belirir ve kartpostal olarak albüme girer.
 
-## Kurallar
+Tür olarak döngü / konveyör bulmacalarından (ör. Pixel Flow) uyarlanmıştır.
+Fark: blok yok edilmez; şehir canlanır, ses çıkarır ve hatıra bırakır.
 
-1. **Amaç:** Şehirdeki her binayı boyamak.
-2. **Şehir:** Kare bir bina ızgarası. Boyanmamış binanın ortasındaki küçük kare istediği rengi gösterir.
-3. **Otopark:** Üç sıra araba. Yalnızca her sıranın en öndeki arabasına dokunulur; arkadaki iki araba görünür.
-4. **Araba:** Bir rengi ve boya miktarı (üstündeki sayı) vardır.
-5. **Tur:** Dokunulan araba döngü yolda bir tur atar: alt, sağ, üst, sol.
-6. **Boyama:** Araba bulunduğu noktadan şehrin içine dik bakar. Gördüğü **ilk boyanmamış** bina kendi rengindeyse onu boyar (1 boya). Değilse o bina görüşü keser. Boyanmış binalar görüşü kesmez.
-7. **Boyası biten** araba yoldan ayrılır.
-8. **Boyası kalan** araba tur sonunda **bekleme cebine** girer (5 yer). Cepteki arabaya dokununca yeniden tur atar.
-9. **Döngü sınırı:** Aynı anda en fazla 5 araba.
-10. **Kaybetme:** Cep doluyken bir araba daha gelirse.
-11. **Kazanma:** Son bina boyanınca.
-12. **Yıldız:** Cepte aynı anda en çok 0-2 araba beklediyse 3, 3-4 ise 2, 5 ise 1 yıldız.
+## Temel kurallar
 
-Strateji **sıradadır**: Önü kapalı rengi şimdi gönderirsen cepte yer kaplar, ama
-arkasındaki arabaya ulaşmanın tek yolu da bu olabilir.
+1. Amaç: şehirdeki her binayı boyamak.
+2. Boyanmamış binanın ortasındaki küçük kare istediği rengi gösterir.
+3. Otoparkta üç sıra vardır; yalnızca öndeki araba gönderilebilir.
+4. Arabanın bir rengi ve boya miktarı vardır.
+5. Gönderilen araba döngü yolda bir tur atar.
+6. Bulunduğu noktadan içeri dik bakar: gördüğü ilk boyanmamış bina kendi rengindeyse boyar.
+7. Boyası biten araba ayrılır; kalan araba 5 yerlik cebe girer.
+8. Aynı anda yolda en fazla 5 araba olur.
+9. Cep doluyken bir araba daha gelirse oyun biter.
+10. Yıldız: cepte en çok 0-2 araba beklediyse 3, 3-4 ise 2, daha çoksa 1.
 
-## Bölümler
+## Oyun modları
 
-| # | Ad | Şehir | Renk | Düşünmeden oynayanın kazanma oranı* |
-|---|----|-------|------|------|
-| 1 | Moda | 8×8 | 3 | ~%100 (öğretici, ipuçlu) |
-| 2 | Balat | 10×10 | 5 | ~%35 |
-| 3 | Galata | 12×12 | 6 | ~%15 |
+| Mod | Ne oynanır | Fark | Ödül (damla) |
+|-----|-----------|------|--------------|
+| Yolculuk | 15 İstanbul bölümü, sırayla açılır | Temel kurallar | ilk geçiş 50 + yıldız × 10; tekrar 10 + yıldız × 5 |
+| Günün Çinisi | Her gün yeni, simetrik bir çini deseni | Herkese aynı, günde bir ödül | 80 + seri × 10 (en çok +70) |
+| Trafik Saati | Peş peşe küçük çiniler, süreye karşı | 75 sn; her çini +25 sn; arabalar hızlı | her çini 12 |
+| Sakin | Açtığın bölümler | Kaybetmek yok: taşan araba sıraya döner | yok |
 
-\* Bot ölçümü: boyayabilen arabalardan rastgele birine dokunur. İnsanla henüz
-denenmedi. Her bölümün en az bir çözümü olduğu testlerle doğrulanır.
+## Jokerler
 
-## Görsel dil
+| Joker | Etki | Fiyat |
+|-------|------|-------|
+| Ek Cep | O oyunda cebe 1 yer daha (bir kez) | 60 |
+| Vinç | Sıradaki arkadaki arabalardan birini gönder | 80 |
+| Yağmur | Cepteki bir arabanın tüm boyası şehre yağar | 100 |
 
-- Kırık beyaz zemin, bol boşluk, ince harfler (DM Sans Light).
-- Pembeden leylağa ve maviye geçen yol, kesik beyaz çizgi, yön okları.
-- Beyaz gövdeli, renkli çatılı arabalar; uzun yumuşak gölgeler.
-- Boyanan bina zıplayarak yükselir ve gölge düşürür.
-- Şehir boyandıkça "gün akar": gölgeler sağ üstten sol üste döner, zemin ısınır.
-- Bölüm sonunda şehirden bir dalga geçer.
+Kaybedince bir kez **Devam et** (90 damla): cebe bir yer eklenir, yoldaki arabalar
+sıraların başına döner. (Trafik Saati'nde yoktur.)
+
+Jokerlerin hiçbiri boya dengesini bozmaz; bölüm her zaman bitirilebilir kalır.
+
+## Para: Damla
+
+Başlangıç: 120 damla ve her jokerden 1 tane. Harcama: joker, araba stili, yol teması.
+Her 5 yeni kartpostalda 150 damla armağan. Gerçek parayla satış yoktur.
+
+## Stiller
+
+- Arabalar: Klasik, Taksi, Spor, Nostaljik Tramvay, Dolmuş.
+- Yollar: Pastel, Gün Batımı, Nane, Okyanus.
+- Görünüm: Açık (gündüz) ve Koyu (gece; boyanan binaların pencereleri yanar).
+
+## Görsel dil: pastel cam
+
+- Arkada yavaşça süzülen yumuşak renk bulutları.
+- Buzlu cam paneller: yarı saydam dolgu, üstte parlama, ince ışıklı kenar, yumuşak gölge.
+- Cam gibi parlayan yol, binalar ve araba tavanları.
+- Şehir boyandıkça gölgeler döner (gün akar).
+
+## Ses
+
+- Her boyanan bina beş sesli dizide bir nota çalar; art arda boyama melodi olur.
+- Araba kalkışı, park, uyarı, kazanma, kaybetme, joker ve damla sesleri.
+- Çok hafif bir fon müziği (ayarlardan kapatılır).
+- Sesler dosya değil, tarayıcıda üretilir (`web/renk.js`). **Android APK şimdilik sessizdir.**
 
 ## Teknik
 
-- Rust + macroquad. Tek kod; web (WASM), Android ve bilgisayar.
-- `src/game.rs`: kurallar (çizimden bağımsız, testli).
-- `src/levels.rs`: bölüm resimleri ve otopark sıraları.
-- `src/solver.rs`: çözüm arayıcı ve ipucu.
-- `src/scene.rs`, `src/draw.rs`: çizim. `src/main.rs`: ekranlar ve dokunma.
-- Her `main` güncellemesinde GitHub Actions web sürümünü GitHub Pages'e, APK'yı "test" sürümüne koyar.
+- Rust + macroquad. Web (WASM), Android, bilgisayar.
+- Mantık (testli, çizimden bağımsız): `game.rs`, `levels.rs`, `solver.rs`, `generator.rs`, `meta.rs`.
+- Ekran: `main.rs`, `screens.rs`, `play.rs`, `scene.rs`, `ui.rs`, `draw.rs`, `theme.rs`.
+- `platform.rs`: ses, kayıt, tarih. Web'de `web/renk.js` ile; kayıt tarayıcının yerel deposunda.
+- `main` güncellenince GitHub Actions web sürümünü GitHub Pages'e, APK'yı "test" sürümüne koyar.
 
 ### Yeni bölüm eklemek
 
-`src/levels.rs` içinde kare bir resim (harf = renk) ve üç araba sırası yazılır.
-Her rengin toplam boyası bina sayısına eşit olmalıdır; `cargo test` bunu ve
-bölümün çözülebildiğini denetler.
+`levels.rs` içine kare resim ve üç araba sırası yazılır. Sıraları bulmak için:
 
-## Plan
+    cargo test --lib -- --ignored --nocapture sira_ara
 
-- [x] Kurallar, 3 bölüm, dokunmatik arayüz, web ve APK
-- [ ] İnsan testi: anlaşılıyor mu, zorluk doğru mu, tur süresi iyi mi?
-- [ ] Ses (boyama, park, kazanma) ve titreşim
-- [ ] İlerlemenin kaydedilmesi (şu an sayfa kapanınca yıldızlar silinir)
-- [ ] Daha çok bölüm ve resim
-- [ ] Yeni mekanik: döngüden şehrin içine giren kavşak kısayolu
+`cargo test` boya dengesini ve her bölümün çözülebildiğini denetler.
+
+## Sonraki adımlar
+
+- [ ] İnsan testi: jokerler anlaşılıyor mu, fiyatlar ve zorluk doğru mu?
+- [ ] Android'de ses (macroquad ses kütüphanesi eklenecek)
+- [ ] Daha çok kartpostal paketi (Kapadokya, İzmir...)
+- [ ] Başarımlar ve paylaşılabilir günlük sonuç
 - [ ] itch.io sayfası ve kapak görseli

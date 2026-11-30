@@ -4,6 +4,8 @@ use std::collections::VecDeque;
 pub const POCKET_SIZE: usize = 5;
 pub const LOOP_LIMIT: usize = 5;
 pub const COLUMNS: usize = 3;
+/// Otoparkta görünen (Vinç jokerinin ulaşabildiği) sıra derinliği.
+pub const VISIBLE: usize = 3;
 
 /// Kare şehir. Boyanmamış binalar görüşü keser, boyanmışlar kesmez.
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -61,6 +63,21 @@ impl Board {
         Some(cell)
     }
 
+    /// Görüşe bakmadan boyar (Yağmur jokeri).
+    fn splash(&mut self, cell: usize) {
+        if !self.painted[cell] {
+            self.painted[cell] = true;
+            self.left -= 1;
+        }
+    }
+
+    /// Binanın şehrin kenarına uzaklığı.
+    pub fn depth(&self, cell: usize) -> usize {
+        let n = self.size;
+        let (x, y) = (cell % n, cell / n);
+        x.min(y).min(n - 1 - x).min(n - 1 - y)
+    }
+
     /// Tek arabanın tam turu. Kaç bina boyadığını döner.
     pub fn lap(&mut self, color: u8, paint: u32) -> u32 {
         let mut used = 0;
@@ -110,6 +127,23 @@ impl Track {
     }
 }
 
+/// Moddan moda değişen kurallar.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Rules {
+    /// Cebe sığan araba sayısı.
+    pub pocket: usize,
+    /// Cep doluyken gelen araba kaybettirmek yerine sıraya döner.
+    pub requeue: bool,
+    /// Araba hızı çarpanı.
+    pub pace: f32,
+}
+
+impl Rules {
+    pub const CLASSIC: Rules = Rules { pocket: POCKET_SIZE, requeue: false, pace: 1.0 };
+    pub const ZEN: Rules = Rules { pocket: POCKET_SIZE, requeue: true, pace: 1.0 };
+    pub const RUSH: Rules = Rules { pocket: POCKET_SIZE, requeue: false, pace: 1.35 };
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Car {
     pub id: u32,
@@ -146,6 +180,8 @@ pub enum Event {
     Spent { car: Car, progress: f32 },
     /// Boyası kalan araba cebe girdi. `idle`: turda hiç boyayamadı.
     Parked { car: Car, idle: bool },
+    /// Sakin mod: cep dolu olduğu için araba sıranın sonuna döndü.
+    Requeued { car: Car, column: usize },
     Won,
     Lost,
 }
@@ -165,11 +201,34 @@ pub struct Game {
     pub runners: Vec<Runner>,
     pub peak_pocket: usize,
     pub status: Status,
+    pub rules: Rules,
+    /// Cebin şu anki büyüklüğü; jokerle artabilir.
+    pub capacity: usize,
+    pub extra_used: bool,
+    pub revived: bool,
 }
 
 impl Game {
     pub fn new(board: Board, queues: Vec<VecDeque<Car>>) -> Self {
-        Game { board, queues, pocket: Vec::new(), runners: Vec::new(), peak_pocket: 0, status: Status::Playing }
+        let rules = Rules::CLASSIC;
+        Game {
+            board,
+            queues,
+            pocket: Vec::new(),
+            runners: Vec::new(),
+            peak_pocket: 0,
+            status: Status::Playing,
+            rules,
+            capacity: rules.pocket,
+            extra_used: false,
+            revived: false,
+        }
+    }
+
+    pub fn with_rules(mut self, rules: Rules) -> Self {
+        self.rules = rules;
+        self.capacity = rules.pocket;
+        self
     }
 
     pub fn track(&self) -> Track {
@@ -201,12 +260,75 @@ impl Game {
             Tap::Queue(column) => self.queues[column].pop_front().ok_or(Refusal::Nothing)?,
             Tap::Pocket(index) => self.pocket.remove(index),
         };
+        self.launch(car);
+        Ok(car)
+    }
+
+    /// Vinç jokeri: sırada görünen herhangi bir arabayı gönderir.
+    pub fn crane(&mut self, column: usize, depth: usize) -> Result<Car, Refusal> {
+        if self.status != Status::Playing || depth >= VISIBLE {
+            return Err(Refusal::Nothing);
+        }
+        if self.runners.len() >= LOOP_LIMIT {
+            return Err(Refusal::LoopFull);
+        }
+        let car = self.queues.get_mut(column).and_then(|q| q.remove(depth)).ok_or(Refusal::Nothing)?;
+        self.launch(car);
+        Ok(car)
+    }
+
+    /// Yağmur jokeri: cepteki arabanın boyası, en içteki binalardan başlayarak
+    /// kendi rengindeki binalara yağar. Boyanan binaları döner.
+    pub fn rain(&mut self, index: usize) -> Result<(Car, Vec<usize>), Refusal> {
+        if self.status != Status::Playing || index >= self.pocket.len() {
+            return Err(Refusal::Nothing);
+        }
+        let car = self.pocket.remove(index);
+        let board = &mut self.board;
+        let mut cells: Vec<usize> =
+            (0..board.cells()).filter(|&c| !board.is_painted(c) && board.color(c) == car.color).collect();
+        cells.sort_by_key(|&c| std::cmp::Reverse(board.depth(c)));
+        cells.truncate(car.paint as usize);
+        cells.iter().for_each(|&c| board.splash(c));
+        Ok((car, cells))
+    }
+
+    /// Ek Cep jokeri: oyun başına bir kez.
+    pub fn add_slot(&mut self) -> bool {
+        let allowed = self.status == Status::Playing && !self.extra_used;
+        if allowed {
+            self.extra_used = true;
+            self.capacity += 1;
+        }
+        allowed
+    }
+
+    /// Kaybettikten sonra bir kez: cebe yer açılır, yoldaki arabalar sıraların
+    /// başına döner. Yoksa biri hemen cebi yine doldurabilirdi.
+    pub fn revive(&mut self) -> bool {
+        let allowed = self.status == Status::Lost && !self.revived;
+        if allowed {
+            self.revived = true;
+            self.capacity += 1;
+            self.status = Status::Playing;
+            while let Some(runner) = self.runners.pop() {
+                let column = self.shortest_queue();
+                self.queues[column].push_front(runner.car);
+            }
+        }
+        allowed
+    }
+
+    fn shortest_queue(&self) -> usize {
+        (0..self.queues.len()).min_by_key(|&c| self.queues[c].len()).unwrap_or(0)
+    }
+
+    fn launch(&mut self, car: Car) {
         let track = self.track();
         // Arka arkaya dokunulursa arabalar rampada sıraya girer.
         let behind = self.runners.last().map_or(f32::MAX, |r| r.progress - track.spacing());
         let progress = (-track.entry()).min(behind);
         self.runners.push(Runner { car, progress, next_slot: 0, start_paint: car.paint });
-        Ok(car)
     }
 
     pub fn update(&mut self, dt: f32) -> Vec<Event> {
@@ -214,11 +336,17 @@ impl Game {
         if self.status != Status::Playing {
             return events;
         }
+        // Yağmur jokeri son binayı boyamış olabilir.
+        if self.board.left() == 0 {
+            self.status = Status::Won;
+            events.push(Event::Won);
+            return events;
+        }
         let track = self.track();
         let mut i = 0;
         while i < self.runners.len() {
             let mut runner = self.runners[i];
-            runner.progress += track.speed() * dt;
+            runner.progress += track.speed() * self.rules.pace * dt;
             while runner.car.paint > 0
                 && runner.next_slot < 4 * track.n
                 && track.slot_at(runner.next_slot) <= runner.progress
@@ -240,7 +368,15 @@ impl Game {
                 self.runners.remove(i);
                 events.push(Event::Spent { car: runner.car, progress: runner.progress });
             } else if runner.progress >= track.length() {
-                if self.pocket.len() == POCKET_SIZE {
+                let full = self.pocket.len() >= self.capacity;
+                if full && self.rules.requeue {
+                    self.runners.remove(i);
+                    let column = self.shortest_queue();
+                    self.queues[column].push_back(runner.car);
+                    events.push(Event::Requeued { car: runner.car, column });
+                    continue;
+                }
+                if full {
                     self.status = Status::Lost;
                     events.push(Event::Lost);
                     break;
@@ -259,6 +395,9 @@ impl Game {
 
     /// Cep ne kadar az dolduysa o kadar çok yıldız.
     pub fn stars(&self) -> u32 {
+        if self.revived {
+            return 1;
+        }
         match self.peak_pocket {
             0..=2 => 3,
             3..=4 => 2,
@@ -333,6 +472,66 @@ mod tests {
         game.tap(Tap::Queue(0)).unwrap();
         finish_laps(&mut game);
         assert_eq!(game.status, Status::Lost);
+    }
+
+    fn small_cars(count: u32) -> Game {
+        let queue: VecDeque<Car> = (0..count).map(|id| car(id, 1, 1)).collect();
+        Game::new(ring(), vec![queue, VecDeque::new(), VecDeque::new()])
+    }
+
+    fn send(game: &mut Game, times: usize) {
+        for _ in 0..times {
+            game.tap(Tap::Queue(0)).unwrap();
+            finish_laps(game);
+        }
+    }
+
+    #[test]
+    fn extra_slot_and_revive_each_work_once() {
+        let mut game = small_cars(8);
+        assert!(game.add_slot());
+        assert!(!game.add_slot());
+        send(&mut game, 7);
+        assert_eq!(game.status, Status::Lost);
+        assert!(game.revive());
+        assert_eq!((game.status, game.pocket.len(), game.runners.len()), (Status::Playing, 6, 0));
+        assert_eq!(game.queues[1].front().map(|c| c.id), Some(6));
+        assert_eq!(game.stars(), 1);
+        send(&mut game, 1);
+        assert_eq!((game.status, game.pocket.len()), (Status::Playing, 7));
+        game.tap(Tap::Queue(1)).unwrap();
+        finish_laps(&mut game);
+        assert_eq!(game.status, Status::Lost);
+        assert!(!game.revive());
+    }
+
+    #[test]
+    fn zen_sends_overflow_back_to_a_queue() {
+        let mut game = small_cars(6).with_rules(Rules::ZEN);
+        send(&mut game, 6);
+        assert_eq!((game.status, game.pocket.len()), (Status::Playing, 5));
+        assert_eq!(game.queues.iter().map(|q| q.len()).sum::<usize>(), 1);
+    }
+
+    #[test]
+    fn rain_paints_blocked_buildings_and_can_win() {
+        let queues = vec![VecDeque::from([car(0, 1, 4), car(1, 0, 12)]), VecDeque::new(), VecDeque::new()];
+        let mut game = Game::new(ring(), queues);
+        send(&mut game, 1);
+        let (_, cells) = game.rain(0).unwrap();
+        assert_eq!((cells.len(), game.pocket.len(), game.board.left()), (4, 0, 12));
+        game.tap(Tap::Queue(0)).unwrap();
+        finish_laps(&mut game);
+        assert_eq!(game.status, Status::Won);
+    }
+
+    #[test]
+    fn crane_takes_a_car_from_behind() {
+        let queues = vec![VecDeque::from([car(0, 1, 4), car(1, 0, 12)]), VecDeque::new(), VecDeque::new()];
+        let mut game = Game::new(ring(), queues);
+        assert_eq!(game.crane(0, 1).unwrap().id, 1);
+        assert_eq!(game.queues[0].front().unwrap().id, 0);
+        assert_eq!(game.crane(0, VISIBLE), Err(Refusal::Nothing));
     }
 
     #[test]
