@@ -21,6 +21,8 @@ pub enum Sfx {
 mod imp {
     use super::Sfx;
 
+    // İsimler `web/renk.js`ten gelir; bu satır olmadan wasm bağlayıcı hata verir.
+    #[link(wasm_import_module = "env")]
     extern "C" {
         fn renk_sound(id: u32, step: u32);
         fn renk_audio(sound: u32, music: u32);
