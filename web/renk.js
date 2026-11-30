@@ -104,6 +104,14 @@
     stats.chords++;
   }, 3600);
 
+  // Saydam WebGL tuvalinde yarı saydam katmanlar sayfa rengiyle karışıp soluyor
+  // (açık temada cam görünüm kayboluyordu). Tuval load()'dan önce opak yapılır.
+  var canvas = document.getElementById("glcanvas");
+  var getContext = canvas.getContext;
+  canvas.getContext = function (type, options) {
+    return getContext.call(canvas, type, Object.assign({ alpha: false }, options));
+  };
+
   function register(importObject) {
     var env = importObject.env;
     env.renk_sound = function (id, step) {
