@@ -30,6 +30,10 @@ mod imp {
         fn renk_load(ptr: *mut u8, cap: u32) -> u32;
         fn renk_today() -> u32;
         fn renk_theme(dark: u32);
+        fn renk_pack(pack: u32);
+        fn renk_preview(pack: u32);
+        fn renk_engine(cars: u32);
+        fn renk_report(ptr: *const u8, len: u32);
     }
 
     /// `web/renk.js` eklentisinin sürüm denetimi.
@@ -60,6 +64,23 @@ mod imp {
     }
     pub fn theme(dark: bool) {
         unsafe { renk_theme(dark as u32) }
+    }
+    /// Boyama melodisinin ses paketi.
+    pub fn pack(pack: usize) {
+        unsafe { renk_pack(pack as u32) }
+    }
+    /// Mağazada bir paketi dinletir.
+    pub fn preview(pack: usize) {
+        unsafe { renk_preview(pack as u32) }
+    }
+    /// Yoldaki araba sayısına göre motor uğultusu.
+    pub fn engine(cars: usize) {
+        unsafe { renk_engine(cars as u32) }
+    }
+    /// Test raporunu kopyalanabilir bir kutuda gösterir.
+    pub fn report(text: &str) -> &'static str {
+        unsafe { renk_report(text.as_ptr(), text.len() as u32) }
+        ""
     }
 }
 
@@ -93,6 +114,16 @@ mod imp {
         since.map_or(0, |d| (d.as_secs() / 86_400) as u32)
     }
     pub fn theme(_: bool) {}
+    pub fn pack(_: usize) {}
+    pub fn preview(_: usize) {}
+    pub fn engine(_: usize) {}
+    pub fn report(text: &str) -> &'static str {
+        let file = path().with_file_name("renk-turu-rapor.txt");
+        match std::fs::write(file, text) {
+            Ok(()) => "Rapor dosyaya yazıldı.",
+            Err(_) => "Rapor yazılamadı.",
+        }
+    }
 }
 
 pub use imp::*;

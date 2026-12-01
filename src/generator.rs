@@ -37,9 +37,11 @@ type Columns = Vec<Vec<(u8, u32)>>;
 fn solution(board: &Board, rng: &mut Rng) -> Vec<(u8, u32)> {
     let mut board = board.clone();
     let mut cars = Vec::new();
+    // Büyük şehirlerde arabalar daha dolu gelir; sıralar aşırı uzamasın.
+    let most = if board.size >= 14 { 20 } else { 10 };
     while board.left() > 0 {
         let options: Vec<(u8, u32)> = (0..COLORS as u8)
-            .map(|color| (color, board.clone().lap(color, 10)))
+            .map(|color| (color, board.clone().lap(color, most)))
             .filter(|o| o.1 > 0)
             .collect();
         let big: Vec<(u8, u32)> = options.iter().copied().filter(|o| o.1 >= 4).collect();
@@ -163,14 +165,14 @@ fn tile_game(seed: u64, size: usize, colors: usize, target: u32) -> Game {
 
 /// Günün Çinisi: aynı gün herkeste aynıdır.
 pub fn daily(day: u32) -> Game {
-    tile_game(day as u64 * 7919 + 17, 10, 4, 35)
+    tile_game(day as u64 * 7919 + 17, 14, 5, 20)
 }
 
 /// Trafik Saati'nin `round`. çinisi (0'dan başlar).
 pub fn rush(seed: u64, round: u32) -> Game {
     let colors = if round < 3 { 3 } else { 4 };
     let target = 80u32.saturating_sub(round * 8).max(40);
-    tile_game(seed.wrapping_add(round as u64 * 104_729), 8, colors, target).with_rules(Rules::RUSH)
+    tile_game(seed.wrapping_add(round as u64 * 104_729), 10, colors, target).with_rules(Rules::RUSH)
 }
 
 #[cfg(test)]

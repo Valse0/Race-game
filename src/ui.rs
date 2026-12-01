@@ -22,6 +22,7 @@ pub fn inside(p: Vec2, (center, size): Area) -> bool {
 #[derive(Clone, Copy)]
 pub enum Icon {
     Back,
+    Forward,
     Restart,
     Sun,
     Moon,
@@ -139,6 +140,10 @@ pub fn draw_icon(canvas: &Canvas, icon: Icon, at: Vec2, k: f32, color: Color) {
         Icon::Back => {
             line(p(3.5, -8.0), p(-4.5, 0.0));
             line(p(-4.5, 0.0), p(3.5, 8.0));
+        }
+        Icon::Forward => {
+            line(p(-3.5, -8.0), p(4.5, 0.0));
+            line(p(4.5, 0.0), p(-3.5, 8.0));
         }
         Icon::Restart => {
             let (from, to) = (-0.6_f32, 4.4_f32);

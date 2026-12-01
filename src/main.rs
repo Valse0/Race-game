@@ -1,4 +1,5 @@
 //! Renk Turu: uygulama döngüsü ve ekranlar arası geçiş.
+mod ads;
 mod draw;
 mod platform;
 mod play;
@@ -10,9 +11,10 @@ mod ui;
 use macroquad::prelude::*;
 use race_game::meta::Save;
 
+use ads::{Ad, Outcome, Purpose};
 use draw::{Canvas, HEIGHT, WIDTH};
 use play::{Mode, Play};
-use screens::Demo;
+use screens::{Demo, Toast, PAGE};
 use theme::Theme;
 use ui::Ui;
 
@@ -22,17 +24,19 @@ pub enum Nav {
     Home,
     Map { zen: bool },
     Album(Option<usize>),
-    Garage(usize),
+    Shop(usize),
     Settings,
     Start(Mode),
+    /// Ekranı değiştirmeden test reklamı açar.
+    Ad(Purpose),
 }
 
 enum Screen {
     Home,
     Map { zen: bool },
     Album { open: Option<usize> },
-    Garage { tab: usize, poor_at: f32 },
-    Settings { confirm: bool },
+    Shop { tab: usize, toast: Toast },
+    Settings { confirm: bool, note: &'static str },
     Play(Box<Play>),
 }
 
@@ -56,6 +60,9 @@ async fn main() {
     let mut stored: Option<Save> = None;
     let mut screen = Screen::Home;
     let mut demo = Demo::new(0, 0.0);
+    // Harita ve albümün açık sayfası.
+    let mut page = 0;
+    let mut ad: Option<Ad> = None;
 
     loop {
         if stored.as_ref() != Some(&save) {
@@ -64,6 +71,7 @@ async fn main() {
             }
             platform::audio(save.sound, save.music);
             platform::theme(save.dark);
+            platform::pack(save.pack);
             stored = Some(save.clone());
         }
 
@@ -85,18 +93,48 @@ async fn main() {
             _ => 0.0,
         };
         scene::draw_background(&canvas, &ui.theme, now, warmth);
+        // Reklam açıkken alttaki ekran dokunuş almaz.
+        let held_back = if ad.is_some() { (ui.tap.take(), ui.held.take()) } else { (None, None) };
 
         let nav = match &mut screen {
             Screen::Home => {
                 demo.step(&save, dt, now);
                 screens::home(&mut ui, &mut save, &demo)
             }
-            Screen::Map { zen } => screens::map(&mut ui, &save, *zen),
-            Screen::Album { open } => screens::album(&mut ui, &save, *open),
-            Screen::Garage { tab, poor_at } => screens::garage(&mut ui, &mut save, *tab, poor_at),
-            Screen::Settings { confirm } => screens::settings(&mut ui, &mut save, confirm),
+            Screen::Map { zen } => screens::map(&mut ui, &save, *zen, &mut page),
+            Screen::Album { open } => screens::album(&mut ui, &save, *open, &mut page),
+            Screen::Shop { tab, toast } => screens::shop(&mut ui, &mut save, *tab, toast),
+            Screen::Settings { confirm, note } => screens::settings(&mut ui, &mut save, confirm, note),
             Screen::Play(play) => play.frame(&mut ui, &mut save, dt),
         };
+
+        let mut opened = None;
+        if let Some(current) = &ad {
+            (ui.tap, ui.held) = held_back;
+            if let Some(outcome) = current.frame(&mut ui) {
+                if matches!(outcome, Outcome::Watched) {
+                    save.ads_watched += 1;
+                    match (current.purpose, &mut screen) {
+                        (Purpose::Shop, _) => {
+                            save.reward_shop_ad(platform::today());
+                            platform::sound(platform::Sfx::Coin, 0);
+                        }
+                        (purpose, Screen::Play(play)) => play.ad_done(purpose, &mut save, now),
+                        _ => {}
+                    }
+                }
+                ad = None;
+            }
+        } else if let Some(Nav::Ad(purpose)) = nav {
+            opened = Some(Ad::new(purpose, now));
+        }
+        let nav = nav.filter(|n| !matches!(n, Nav::Ad(_)) && ad.is_none() && opened.is_none());
+        ad = ad.or(opened);
+
+        platform::engine(match &screen {
+            Screen::Play(play) if ad.is_none() => play.cars_on_road(),
+            _ => 0,
+        });
 
         if let Some(nav) = nav {
             screen = match nav {
@@ -104,10 +142,20 @@ async fn main() {
                     demo = Demo::new(0, now);
                     Screen::Home
                 }
-                Nav::Map { zen } => Screen::Map { zen },
-                Nav::Album(open) => Screen::Album { open },
-                Nav::Garage(tab) => Screen::Garage { tab, poor_at: f32::NEG_INFINITY },
-                Nav::Settings => Screen::Settings { confirm: false },
+                Nav::Map { zen } => {
+                    page = save.next_level() / PAGE;
+                    Screen::Map { zen }
+                }
+                Nav::Album(open) => {
+                    // Kartpostaldan dönünce aynı sayfada kal.
+                    if open.is_none() && !matches!(screen, Screen::Album { .. }) {
+                        page = 0;
+                    }
+                    Screen::Album { open }
+                }
+                Nav::Shop(tab) => Screen::Shop { tab, toast: Toast::default() },
+                Nav::Settings => Screen::Settings { confirm: false, note: "" },
+                Nav::Ad(_) => screen,
                 Nav::Start(mode) => Screen::Play(Box::new(Play::new(mode, now))),
             };
         }

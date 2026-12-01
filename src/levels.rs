@@ -20,7 +20,7 @@ pub struct Level {
     pub queues: [&'static str; COLUMNS],
 }
 
-pub const COUNT: usize = 15;
+pub const COUNT: usize = 24;
 
 pub const LEVELS: [Level; COUNT] = [
     Level {
@@ -78,9 +78,9 @@ pub const LEVELS: [Level; COUNT] = [
             "VVVOOVVV",
         ],
         queues: [
-            "O6 O2 Y4",
-            "G10 P8 P6 V6",
-            "G2 V10 V10",
+            "V2 O5 O3 Y4 P1",
+            "G4 P7 G4 V10 V4",
+            "G4 P6 V10",
         ],
     },
     Level {
@@ -100,9 +100,9 @@ pub const LEVELS: [Level; COUNT] = [
             "GGGGGGGGGG",
         ],
         queues: [
-            "Y4 Y6 G9 B9 Y5 G1",
-            "Y3 O1 B9 B9 B9 B9",
-            "O6 P4 O5 P3 P3 B5",
+            "O5 Y5 B10 B8 G7 B6",
+            "Y5 Y8 B10 G3 B10 B6",
+            "O6 P1 P9 O1",
         ],
     },
     Level {
@@ -122,9 +122,9 @@ pub const LEVELS: [Level; COUNT] = [
             "BBBBBBBBBB",
         ],
         queues: [
-            "Y4 B4 O4 B6",
-            "O9 Y2 B10 O4 B10 B6 B10 B9",
-            "B5 O5 O5 O7",
+            "Y4 O7 O4 B10",
+            "O9 Y2 B5 O4 B10 B6 B10 B9",
+            "B6 O5 O5 B4",
         ],
     },
     Level {
@@ -144,9 +144,9 @@ pub const LEVELS: [Level; COUNT] = [
             "GGBGBBGGGG",
         ],
         queues: [
-            "O9 G1 B1",
-            "O10 O8 O7",
-            "Y2 O4 O3 G8 B6 B10 B10 B10 V1 B10",
+            "B1 Y2 V1",
+            "O10 O9 O7 O4 O3 B10 B10 B6 B10 B10",
+            "O8 G8 G1",
         ],
     },
     Level {
@@ -166,9 +166,9 @@ pub const LEVELS: [Level; COUNT] = [
             "BBGBBBBGBB",
         ],
         queues: [
-            "V10 V5 O4 P10 P5 B10",
-            "G5 V5 Y5 P10",
-            "Y4 P7 P10 B10",
+            "G5 V3 P10",
+            "V10 V7 B4",
+            "Y8 O4 B10 Y1 P3 P10 P9 B6 P10",
         ],
     },
     Level {
@@ -188,9 +188,9 @@ pub const LEVELS: [Level; COUNT] = [
             "BBBBBBBBBB",
         ],
         queues: [
-            "O5 O3 Y4 V10 V6 B10",
-            "V10 O5 P1 O5 O10 V10 V10",
-            "O5 O4 G2",
+            "O5 Y4 P1 V8 V10 V3 V10 B10",
+            "O6 O7 G2 V9",
+            "V6 O9 O10",
         ],
     },
     Level {
@@ -212,9 +212,9 @@ pub const LEVELS: [Level; COUNT] = [
             "BBYYBBBBYYBB",
         ],
         queues: [
-            "G5 B8 P8 O4 Y7 P1 V8",
-            "O4 P5 G8 V8 V8 V8 B8 V8",
-            "P5 G1 O8 O6 Y8 B4 V8 V6",
+            "O5 V5 Y2 G4 B4 V10",
+            "O2 P1 O5 Y4 V4 P5 G6 P4 B9 V5 P4 V10 V10",
+            "Y4 Y5 O10 B7 V10 P5 G4",
         ],
     },
     Level {
@@ -236,9 +236,9 @@ pub const LEVELS: [Level; COUNT] = [
             "BBOOBBBBOOBB",
         ],
         queues: [
-            "Y3 Y7 O6 O4 B10 P2",
-            "V5 P9 Y4 G8 P10 P10 P10 P10 B10 P5",
-            "V4 O5 Y4 B7 V1 O10",
+            "V4 B5 V4 Y5 P10 P3",
+            "Y7 G8 B4 O9 P4 O6 P5",
+            "Y4 Y2 P4 P10 V2 B10 P10 O10 P10 B8",
         ],
     },
     Level {
@@ -260,9 +260,9 @@ pub const LEVELS: [Level; COUNT] = [
             "BBBBBBBBBBBB",
         ],
         queues: [
-            "P4 P10 B9",
-            "P4 O10 O4 V5 G4 G3 B5 V5 B10 V10 B10 V10 B10",
-            "Y8 Y4 P4 V10 G5",
+            "Y8 G5 Y4 O4 P4 V5 B10 B10 G4 B9 V10 G3 V10 V10",
+            "P4 P10 B10 V5",
+            "O10 P4 B5",
         ],
     },
     Level {
@@ -284,9 +284,9 @@ pub const LEVELS: [Level; COUNT] = [
             "GGVVGGGGVVGG",
         ],
         queues: [
-            "G10 V8 B10 P5 O4 V4 B10",
-            "P5 B4 P8 B4 P4 B4 B6 V1 G2",
-            "P5 Y4 O4 B5 P5 B5 V5 B10 Y4 G8",
+            "G10 V8 Y4 P5 B10 V4 B10",
+            "P5 O4 B4 P8 B4 P4 B4 B6 V1 G2",
+            "P5 O4 B5 P5 B5 V5 B10 Y4 G8",
         ],
     },
     Level {
@@ -308,9 +308,9 @@ pub const LEVELS: [Level; COUNT] = [
             "GGGGGGGGGGGG",
         ],
         queues: [
-            "G4 G4 O4 B9 O4 Y10",
-            "O4 P9 P5 P4 B10 B6",
-            "G2 B1 Y5 B10 Y1 V4 P4 P4 G10 B10 B10 Y4 B6",
+            "G10 O4 V4 P4 B10 B10 Y5 B10",
+            "P4 B1 P9 G4 Y10 B9 G2 Y4",
+            "P4 G4 O4 Y1 O4 P5 B6 B10 B6",
         ],
     },
     Level {
@@ -332,9 +332,9 @@ pub const LEVELS: [Level; COUNT] = [
             "GGYYYYYYYYGG",
         ],
         queues: [
-            "O5 V3 G8 P6 G4 G8 G10",
-            "B8 O6 O4 Y4 Y8 G10 G10 G9",
-            "B7 G1 O5 B5 B4 G9 G10",
+            "O6 G4 B4 B8 B5 G10 Y8",
+            "O5 O4 O5 P6 G10 G9 G8 G10 G9 G8 Y4 V3",
+            "G10 G1 B7",
         ],
     },
     Level {
@@ -358,9 +358,269 @@ pub const LEVELS: [Level; COUNT] = [
             "BBBBBBBBBBBBBB",
         ],
         queues: [
-            "Y10 G9 G6 V8 B7 B10 B10",
-            "Y5 O10 Y4 P6 V3 G4 V10 B10 P2 V9",
-            "P6 Y8 Y3 O9 O6 O8 O4 B9 O10 P10",
+            "Y4 Y2 G10 P2 P5 G3 B18 P8 O10 V10 V12",
+            "V5 B1 P9 Y11 O6 G6 O6",
+            "Y4 V3 O7 Y4 Y5 B19 O4 O9 O5 B8",
+        ],
+    },
+    Level {
+        name: "RUMELİ",
+        title: "Yelkenli",
+        note: "Hisarın önünden rüzgârla.",
+        art: &[
+            "GGGGGGGGGGGGGG",
+            "GGGGGGVGGGYYGG",
+            "GGGGGGVGGGYYGG",
+            "GGGGGPVOGGYYGG",
+            "GGGGPPVOOGGGGG",
+            "GGGGPPVOOGGGGG",
+            "GGGPPPVOOOGGGG",
+            "GGGPPPVOOOOGGG",
+            "GGPPPPVOOOOGGG",
+            "GGVVVVVVVVVVGG",
+            "BBBVVVVVVVVVBB",
+            "BBBBVVVVVVBBBB",
+            "BGBBGGBBGGBBGG",
+            "BBBBBBBBBBBBBB",
+        ],
+        queues: [
+            "G16 V7 O4 B5 B10 V4 Y2",
+            "V14 O6 V8 G20 B19 G20 G20 G9 P3",
+            "Y4 P4 P4 G7 O6 P4",
+        ],
+    },
+    Level {
+        name: "BELGRAD",
+        title: "Kelebek",
+        note: "Ormanda bir mola.",
+        art: &[
+            "GGGGGGGGGGGGGGGG",
+            "GGGGGGGGGGGGGGGG",
+            "GGPPPPPBBPPPPPGG",
+            "GPPYYPPBBPPYYPPG",
+            "GPYYYYPBBPYYYYPG",
+            "GPYYYYPBBPYYYYPP",
+            "GPPYYPPBBPPYYPPG",
+            "GPPPPPPBBPPPPPPG",
+            "GGGVVVGBBGVVVGGG",
+            "GGVVVVVBBVVVVVGG",
+            "GGVVOOVBBVOOVVGG",
+            "GGVVOOVBBVOOVVGG",
+            "GGVVOVVBBVVOVVGG",
+            "GGGVVVVBBVVVVGGG",
+            "GGGGGGGGGGGGGGGG",
+            "GGGGGGGGGGGGGGGG",
+        ],
+        queues: [
+            "P3 P15 P9 Y3 Y7 B11 B5 G8",
+            "Y14 V2 B4 G20 V4 V10 P9 O8 V7",
+            "V14 O2 G20 G20 B4 P5 V7 G14 P6 G20 G5",
+        ],
+    },
+    Level {
+        name: "ŞİLE",
+        title: "Deniz Feneri",
+        note: "Karadeniz'e göz kırpar.",
+        art: &[
+            "YVVVVVVVVVVVVVVY",
+            "YYYYVVVPPVVVYYYY",
+            "YYYYYYYYYYYYYYYY",
+            "YYYYYYYYYYYYYYYY",
+            "YYYYVVPPPPVVYYYY",
+            "YVVVVVPPPPVVVVVY",
+            "VVVVVVOOOOVVVVVV",
+            "VVVVVVOOOOVVVVVV",
+            "VVVVVPPPPPPVVVVV",
+            "VVVVVPPPPPPVVVVV",
+            "VVVVVOOOOOOVVVVV",
+            "VVVVVPOOOOPVVVVV",
+            "VVVVVPPPPPPVVVVV",
+            "VVGGGGGGGGGGGGVV",
+            "BBBBGGGGGGGGGBBB",
+            "BBBBGGGGGGGGGBBB",
+        ],
+        queues: [
+            "O4 B11 Y6 V20 V2 B3 G16 P5 O6 Y15",
+            "V17 O4 P10 Y5 V5 P7 G5 Y12 V4 V19 G2 V17",
+            "G7 Y4 V8 P8 Y2 Y8 O4 V20",
+        ],
+    },
+    Level {
+        name: "ARNAVUTKÖY",
+        title: "Karpuz",
+        note: "Yaz, sahilde dilim dilim.",
+        art: &[
+            "BBBBBBBBBBBBBBBB",
+            "BBBBBBBBBBBBBBBB",
+            "BBBBBBBBBBBBBBBB",
+            "BBBBBBBBBBBBBBBB",
+            "BBBBBBBBBBBBBBBB",
+            "BGYPPPPPPPPPPYGB",
+            "BGYPVVPVVPVVPYGB",
+            "BGYPPPPPPPPPPYGB",
+            "BGGYPPVPPVPPYGGB",
+            "BBGYYPVPPVPYYGBB",
+            "BBGGYYPPPPYYGGBB",
+            "BBBGGYYYYYYGGBBB",
+            "BBBBGGGGGGGGBBBB",
+            "BBBBBBGGGGBBBBBB",
+            "BBBBBBBBBBBBBBBB",
+            "BBBBBBBBBBBBBBBB",
+        ],
+        queues: [
+            "B17 B20 G5 B20 G11 B1 P6 P4 V3",
+            "B20 P7 P5 P8 G4 B20 B20 B6 Y12",
+            "B20 V7 P4 Y4 G7 G5 B10 Y4 Y2 P4",
+        ],
+    },
+    Level {
+        name: "KAPALIÇARŞI",
+        title: "Nazar",
+        note: "Dükkânın kapısında asılı.",
+        art: &[
+            "PPPPPPVVVVPPPPPP",
+            "PPPPVVBBBBVVPPPP",
+            "PPPVBBBBBBBBVPPP",
+            "PPVBBBYYYYBBBVPP",
+            "PVBBYYYYYYYYBBVP",
+            "PVBBYYGGGGYYBBVP",
+            "VBBYYGGVVOGYYBBV",
+            "VBBYYGVVVVGGYBBV",
+            "VBBYYGVVVVGGYBBV",
+            "VBBYYGGVVGGYYBBV",
+            "PVBBYYGGGGYYBBVP",
+            "PVBBYYYGGYYYBBVP",
+            "PPVBBBYYYYBBBVPP",
+            "PPPVBBBBBBBBVPPP",
+            "PPPPVVBBBBVVPPPP",
+            "PPPPPPVVVVPPPPPP",
+        ],
+        queues: [
+            "Y11 P20 Y12 B10 Y6 G4 B3 B20",
+            "G7 V16 Y4 V18 V17 B16 G2 G6 P3",
+            "P20 P20 Y11 P5 G4 O1 V1 B4 B15",
+        ],
+    },
+    Level {
+        name: "BEYKOZ",
+        title: "Baykuş",
+        note: "Gece nöbeti onda.",
+        art: &[
+            "BBBBBBBBBBBBBBBBBB",
+            "BBBBOBBBBBBBBOOBBB",
+            "BBBOOOBBBBBBOOOBBB",
+            "BBBOOOOOOOOOOOOBBB",
+            "BBBOOOOOOOOOOOOBBB",
+            "BBBBYYYYOOYYYYBBBB",
+            "BBBBYVVYYYYVVYBBBB",
+            "BBBOYVVVYYVVVYOBBB",
+            "BBBOYYYYYYYYYYOBBB",
+            "BBBOOYYYYYYYYOOBBB",
+            "BBBOOOPPPPPPOOOBBB",
+            "BBBOOPPPPPPPPOOBBB",
+            "BBBOOPPPPPPPPOOBBB",
+            "BBBBOPPPPPPPPOBBBB",
+            "BBBBOOPPPPPPOOBBBB",
+            "BBBBBOOYPPPYOBBBBB",
+            "GVVVVVVYVVVYVVVVVG",
+            "GGGGGGGGGGGGGGGGGG",
+        ],
+        queues: [
+            "V10 O5 P6 B20 B10 P5 Y8 B5 P4 O1",
+            "P4 B20 Y8 V4 G5 P8 B20 B20 Y20 O20",
+            "O4 Y4 P6 P6 G15 B20 O6 B20 O5 V10 O20 O5",
+        ],
+    },
+    Level {
+        name: "SARIYER",
+        title: "Yunus",
+        note: "Boğaz'da gören şanslıdır.",
+        art: &[
+            "PPPPPPPPPPPPPPPPPP",
+            "PPPPPPPPPPPPPPPPPP",
+            "PPPPPPPPPVVPPPPPPP",
+            "PPPPPPPPPVVVPPPPPP",
+            "PPPPPPVVVVVVVPPPPP",
+            "PPPPPVVVVVVVYVVPPP",
+            "PPPPVVVVVVVVVVVVPP",
+            "PPPPVVVVPPPYOOVVVP",
+            "PPPVVVVPPYYYYOPPPP",
+            "PPPVVVPPYYYYYOOPPP",
+            "PPPVVVPYYYYYYOPPPP",
+            "PPVVVVYYYYYYBOBPPP",
+            "BBVVVVBBBBBBBBBBBB",
+            "BBVVVVBBBBBBBBBBBB",
+            "BVBBBBBBBBBBBBBBBB",
+            "BGGBBBGBBBGGBBGGBB",
+            "GGGGBGGGBGGGGGGGGB",
+            "BBBBBBBBBBBBBBBBBB",
+        ],
+        queues: [
+            "V9 Y8 O3 B6 P20 V5 P20 V7 P20 G5 P4 P16",
+            "B11 Y4 Y4 P5 V4 Y5 B12 V5 P18 P20 Y2",
+            "P7 V9 G17 V10 B6 O4 B4 V4 B20 V4 B20 V6",
+        ],
+    },
+    Level {
+        name: "PİERRE LOTİ",
+        title: "Ay Işığı",
+        note: "Tepeden Haliç uyurken.",
+        art: &[
+            "BBBBBBBBBBBBBBBBBB",
+            "BBBBBBBBBBBBBYBBPB",
+            "BBBPBBBBPBBBBBYBPB",
+            "BBBBBBBBBBBBBBYYBB",
+            "BBBBBBBBBBBBBBYYBB",
+            "BBBBBBBBBBBBBYYYBB",
+            "BBBBBBBBBBBBYYYBBB",
+            "BBPBPBBBBBYYYYYBBB",
+            "BBPPPPBBBBBBBBBBBB",
+            "BBBOOOBBBBBBBBBBPB",
+            "BBBOYOBBBBBBBBBBBB",
+            "BVVOYOBBBBBBBBBBBB",
+            "VVVVVVVVVPPBGGGGGB",
+            "VVVVVVVVVOOGGGGGGG",
+            "VVVVVVVVGOOGGGGGGG",
+            "VVVVVVVGGGGGGGGGGG",
+            "VVVVVVVGGGGGGGGGGG",
+            "VVVVVVVGGGGGGGGGGG",
+        ],
+        queues: [
+            "V4 Y4 O5 O4 B20 V10 O2 B20 B20 V8 V7",
+            "B20 P5 Y5 G20 B20 P5 G11 V5 B20 B6 V5",
+            "Y5 B13 B20 V10 G3 G19 Y5 P3 B20",
+        ],
+    },
+    Level {
+        name: "SÜLEYMANİYE",
+        title: "Minareler",
+        note: "Gün batarken siluet.",
+        art: &[
+            "BBBVVVVVVVVVVVVVVBBB",
+            "BBVVVVVVVVVVVVVVVVBB",
+            "VVVVVVVVVPPVVVVVVVVV",
+            "VVVVGPPPPPPPPPPGVVVV",
+            "VVGVGPPPPPPPPPPGVVGV",
+            "VVGPGPPPPPPPPPPGPPGV",
+            "VVGPGPPOOOOOOPPGPPGV",
+            "VPGPGPOOOOYOOOPGPPGV",
+            "PPGPGOOOGGGGGOOGPPGP",
+            "PPBPBOOGGGGGGOOBPPBP",
+            "PPGOGOGGGGGGGGOGOPGP",
+            "PPGOGGGGGGGGGGGGOPGP",
+            "PPGOGGGGGGGGGGGGOPGP",
+            "PPGOGGGGGGGGGGGGOPGP",
+            "PPGOGGYGYGGGGYGGGPGP",
+            "PPGOGGYGYGYYGYGGGPGP",
+            "BBBBGBBGYBBBBYGGBBBB",
+            "BBBBBBBBBBBBBOOBBBBB",
+            "BBBOBBBBBBBBBBBBBBBB",
+            "BBBBBBBBOOBBBBBBBOOB",
+        ],
+        queues: [
+            "G13 O10 G12 O4 P8 B11 G2 P20 O6 O8 B20 P4 V7 Y1",
+            "O4 G5 G17 B16 G16 B20 G7 G13 P20 B9 G4 O3 G9 P12",
+            "V20 Y4 V20 P20 G15 Y6 V20 B5 O6 V3",
         ],
     },
 ];
@@ -399,7 +659,7 @@ mod tests {
     use super::*;
     use crate::game::Status;
     use crate::generator::{arrange, Rng};
-    use crate::solver::{careless_win_rate, solve, solve_within};
+    use crate::solver::{careless_win_rate, solve, solve_within, spam_win_rate};
 
     const DT: f32 = 1.0 / 60.0;
 
@@ -446,8 +706,8 @@ mod tests {
     fn levels_get_harder() {
         let rates: Vec<u32> = (0..COUNT).map(|i| careless_win_rate(&build(i), 300)).collect();
         println!("düşünmeden oynayanın kazanma yüzdesi: {rates:?}");
-        assert!(rates[0] >= 95 && rates[1] >= 70, "ilk bölümler öğretici olmalı: {rates:?}");
-        assert!(rates[8] <= 25, "{rates:?}");
+        assert!(rates[0] >= 95 && rates[1] >= 95, "ilk bölümler öğretici olmalı: {rates:?}");
+        assert!(rates[6..].iter().all(|&r| r <= 25), "{rates:?}");
         assert!(rates[COUNT - 3..].iter().all(|&r| r <= 20), "son bölümler zor olmalı: {rates:?}");
     }
 
@@ -457,8 +717,13 @@ mod tests {
     #[test]
     #[ignore]
     fn sira_ara() {
-        const TARGET: [u32; COUNT] = [100, 90, 70, 35, 45, 35, 30, 25, 17, 20, 16, 14, 10, 8, 5];
-        let empty: Vec<usize> = (0..COUNT).filter(|&i| LEVELS[i].queues[0].is_empty()).collect();
+        // Dalgalı eğri: zor bölümlerden sonra bir nefes.
+        const TARGET: [u32; COUNT] =
+            [100, 90, 65, 35, 28, 22, 14, 18, 8, 12, 6, 9, 4, 6, 3, 12, 6, 4, 8, 3, 5, 2, 3, 1];
+        // ARA="3,5,7" mevcut sıraları da baştan iyileştirir.
+        let asked: Vec<usize> = std::env::var("ARA").map_or(Vec::new(), |v| v.split(',').filter_map(|x| x.parse().ok()).collect());
+        let empty: Vec<usize> =
+            (0..COUNT).filter(|&i| LEVELS[i].queues[0].is_empty() || asked.contains(&i)).collect();
         let next = std::sync::atomic::AtomicUsize::new(0);
         let workers = std::thread::available_parallelism().map_or(2, |n| n.get());
         std::thread::scope(|scope| {
@@ -476,14 +741,21 @@ mod tests {
         let board = board(index);
         let mut rng = Rng::new(900 + index as u64);
         let mut columns = arrange(&board, 1000 + index as u64, target, 30, 60, 3000);
+        eprintln!("basla {index}");
+        if !LEVELS[index].queues[0].is_empty() {
+            columns = build(index).queues.iter().map(|q| q.iter().map(|c| (c.color, c.paint)).collect()).collect();
+        }
         let miss = |columns: &[Vec<(u8, u32)>]| {
             let game = Game::new(board.clone(), queues_from(columns));
             solve_within(&game, 6000)?;
-            Some(careless_win_rate(&game, 300).abs_diff(target))
+            // Hızlı hızlı dokunan oyuncu da hedefi aşmamalı.
+            let spam = spam_win_rate(|| Game::new(board.clone(), queues_from(columns)), 25);
+            let cap = if index < 3 { 60 } else { target.clamp(5, 25) };
+            Some(careless_win_rate(&game, 300).abs_diff(target) + spam.saturating_sub(cap))
         };
         let mut best = miss(&columns).unwrap_or(u32::MAX);
         let started = std::time::Instant::now();
-        while best > 4 && started.elapsed().as_secs() < 110 {
+        while best > 3 && started.elapsed().as_secs() < 100 {
             let mut next = columns.clone();
             for _ in 0..1 + rng.below(3) {
                 let (a, b) = (rng.below(COLUMNS), rng.below(COLUMNS));

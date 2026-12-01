@@ -1,10 +1,11 @@
-//! Ana menü, bölüm haritası, albüm, garaj ve ayarlar.
+//! Ana menü, bölüm haritası, albüm, mağaza ve ayarlar.
 use macroquad::prelude::*;
 use race_game::game::{Car, Game, Status};
 use race_game::levels::{self, COUNT, LEVELS};
-use race_game::meta::{Joker, Save, Shelf, CARS, ROADS};
+use race_game::meta::{Joker, Save, Shelf, AD_DROPS, DAILY_GIFT, PRODUCTS};
 use race_game::solver::best_tap;
 
+use crate::ads::Purpose;
 use crate::draw::{fade, hex, mix, round_points, Weight};
 use crate::platform::{self, Sfx};
 use crate::play::Mode;
@@ -15,6 +16,8 @@ use crate::Nav;
 
 const DROP_BLUE: u32 = 0x4FA8F5;
 const DEMO_SCALE: f32 = 0.62;
+/// Harita ve albümde bir sayfadaki bölüm sayısı.
+pub const PAGE: usize = 15;
 
 /// Menüdeki kendi kendine oynayan küçük şehir.
 pub struct Demo {
@@ -100,10 +103,13 @@ pub fn home(ui: &mut Ui, save: &mut Save, demo: &Demo) -> Option<Nav> {
     ui.canvas.spaced_center("YOLCULUK", vec2(240.0, 483.0), 24.0, 5.0, text, Weight::Bold);
     let sub = format!("Bölüm {} · {}", next + 1, LEVELS[next].name);
     ui.canvas.text(&sub, vec2(240.0, 509.0), 15.0, fade(text, 0.75), Weight::Light);
+    // Sağdaki kareler bölüm haritasını açar; ana düğmeden önce bakılmalı.
+    if ui.hit(area(420.0, 488.0, 66.0, 74.0)) {
+        nav = Some(Nav::Map { zen: false });
+    }
     if ui.hit(main) {
         nav = Some(Nav::Start(Mode::Journey(next)));
     }
-    // Sağdaki ok: bölüm haritası.
     let map = vec2(420.0, 488.0);
     ui.canvas.circle(map, 17.0, fade(text, 0.16));
     for (i, j) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
@@ -147,9 +153,11 @@ pub fn home(ui: &mut Ui, save: &mut Save, demo: &Demo) -> Option<Nav> {
     ui.canvas.text_left("SAKİN MOD", vec2(134.0, 697.0), 15.0, ink, Weight::Bold);
     ui.canvas.text_left("kaybetmek yok", vec2(256.0, 697.0), 14.0, soft, Weight::Light);
 
+    // Hediye bekliyorsa mağaza doğrudan o sekmeyle açılır.
+    let gift = save.gift_ready(today);
     let shortcuts: [(&str, Icon, f32, Nav); 3] = [
         ("ALBÜM", Icon::Album, 96.0, Nav::Album(None)),
-        ("GARAJ", Icon::Garage, 240.0, Nav::Garage(0)),
+        ("MAĞAZA", Icon::Garage, 240.0, Nav::Shop(if gift { DROPS_TAB } else { 0 })),
         ("AYARLAR", Icon::Gear, 384.0, Nav::Settings),
     ];
     for (label, icon, x, to) in shortcuts {
@@ -160,11 +168,33 @@ pub fn home(ui: &mut Ui, save: &mut Save, demo: &Demo) -> Option<Nav> {
         ui.canvas.text(label, vec2(x, 811.0), 13.0, ink, Weight::Bold);
     }
     ui.canvas.text(&format!("{}/{COUNT}", save.postcards()), vec2(144.0, 764.0), 12.0, soft, Weight::Bold);
+    if gift {
+        badge(ui.canvas, vec2(292.0, 752.0), "HEDİYE", ROSE, WHITE);
+    }
     nav
 }
 
 fn grid_center(index: usize) -> Vec2 {
+    let index = index % PAGE;
     vec2(90.0 + 150.0 * (index % 3) as f32, 176.0 + 136.0 * (index / 3) as f32)
+}
+
+/// Alttaki sayfa okları.
+fn pager(ui: &mut Ui, page: &mut usize) {
+    let pages = COUNT.div_ceil(PAGE);
+    *page = (*page).min(pages - 1);
+    if *page > 0 && ui.icon_button(vec2(150.0, 822.0), Icon::Back) {
+        *page -= 1;
+    }
+    if *page + 1 < pages && ui.icon_button(vec2(330.0, 822.0), Icon::Forward) {
+        *page += 1;
+    }
+    let text = format!("{} / {pages}", *page + 1);
+    ui.canvas.text(&text, vec2(240.0, 828.0), 17.0, ui.theme.ink, Weight::Bold);
+}
+
+fn on_page(page: usize) -> impl Iterator<Item = (usize, &'static levels::Level)> {
+    LEVELS.iter().enumerate().skip(page * PAGE).take(PAGE)
 }
 
 /// Bölümün küçük resmi.
@@ -182,16 +212,21 @@ fn thumb(ui: &Ui, level: usize, at: Vec2, size: f32) {
     }
 }
 
-pub fn map(ui: &mut Ui, save: &Save, zen: bool) -> Option<Nav> {
+pub fn map(ui: &mut Ui, save: &Save, zen: bool, page: &mut usize) -> Option<Nav> {
     let mut nav = None;
     if ui.header(if zen { "SAKİN" } else { "YOLCULUK" }, save.drops) {
         nav = Some(Nav::Home);
     }
     let (ink, soft) = (ui.theme.ink, ui.theme.soft);
-    let about = if zen { "Kaybetmek yok. Sadece boya." } else { "15 semt, her biri bir kartpostal" };
-    ui.canvas.text(about, vec2(240.0, 96.0), 15.0, soft, Weight::Light);
+    let about = if zen {
+        "Kaybetmek yok. Sadece boya.".to_owned()
+    } else {
+        format!("{COUNT} semt, her biri bir kartpostal")
+    };
+    ui.canvas.text(&about, vec2(240.0, 96.0), 15.0, soft, Weight::Light);
+    pager(ui, page);
 
-    for (i, level) in LEVELS.iter().enumerate() {
+    for (i, level) in on_page(*page) {
         let at = grid_center(i);
         let open = save.unlocked(i);
         let stars = save.stars[i];
@@ -210,7 +245,7 @@ pub fn map(ui: &mut Ui, save: &Save, zen: bool) -> Option<Nav> {
         if stars > 0 {
             thumb(ui, i, middle, 60.0);
         } else if open {
-            ui.canvas.text(&(i + 1).to_string(), middle + vec2(0.0, 14.0), 40.0, ui.theme.road(i as f32 / 14.0), Weight::Bold);
+            ui.canvas.text(&(i + 1).to_string(), middle + vec2(0.0, 14.0), 40.0, ui.theme.road(i as f32 / (COUNT - 1) as f32), Weight::Bold);
         } else {
             draw_icon(ui.canvas, Icon::Lock, middle, 1.3, fade(soft, 0.7));
         }
@@ -226,7 +261,7 @@ pub fn map(ui: &mut Ui, save: &Save, zen: bool) -> Option<Nav> {
 }
 
 /// Albüm. `open`: büyütülen kartpostal.
-pub fn album(ui: &mut Ui, save: &Save, open: Option<usize>) -> Option<Nav> {
+pub fn album(ui: &mut Ui, save: &Save, open: Option<usize>, page: &mut usize) -> Option<Nav> {
     let mut nav = None;
     if ui.header("ALBÜM", save.drops) {
         nav = Some(if open.is_some() { Nav::Album(None) } else { Nav::Home });
@@ -238,11 +273,14 @@ pub fn album(ui: &mut Ui, save: &Save, open: Option<usize>) -> Option<Nav> {
     let have = save.postcards() as usize;
     let about = if have == COUNT {
         "Bütün kartpostallar sende!".to_owned()
+    } else if have >= COUNT / 5 * 5 {
+        format!("{have}/{COUNT} kartpostal")
     } else {
         format!("{have}/{COUNT} kartpostal · armağana {} kaldı", 5 - have % 5)
     };
     ui.canvas.text(&about, vec2(240.0, 96.0), 15.0, soft, Weight::Light);
-    for (i, level) in LEVELS.iter().enumerate() {
+    pager(ui, page);
+    for (i, level) in on_page(*page) {
         let at = grid_center(i);
         if save.stars[i] > 0 {
             if ui.card((at, vec2(138.0, 126.0)), 16.0, None) {
@@ -293,81 +331,192 @@ fn postcard(ui: &mut Ui, save: &Save, index: usize) -> Option<Nav> {
     None
 }
 
-/// Garaj. `poor_at`: son "paran yetmiyor" uyarısının zamanı.
-pub fn garage(ui: &mut Ui, save: &mut Save, tab: usize, poor_at: &mut f32) -> Option<Nav> {
+const TABS: [&str; 5] = ["ARAÇLAR", "YOLLAR", "SESLER", "JOKER", "DAMLA"];
+pub const DROPS_TAB: usize = 4;
+
+/// Mağazanın altındaki kısa ömürlü not.
+#[derive(Default)]
+pub struct Toast {
+    text: &'static str,
+    until: f32,
+}
+
+impl Toast {
+    fn say(&mut self, text: &'static str, now: f32) {
+        (self.text, self.until) = (text, now + 2.4);
+    }
+
+    fn poor(&mut self, now: f32) {
+        platform::sound(Sfx::Refuse, 0);
+        self.say("Yeterli damlan yok.", now);
+    }
+}
+
+fn tab_button(ui: &mut Ui, index: usize, selected: bool) -> bool {
+    let at = area(60.0 + 90.0 * index as f32, 124.0, 85.0, 44.0);
+    let ink = if selected {
+        let (fill, ink) = ui.theme.solid();
+        ui.canvas.shade_rect(at.0, at.1, 22.0, mix(fill, WHITE, 0.16), fill);
+        ink
+    } else {
+        ui.canvas.glass(&ui.theme, at.0, at.1, 22.0);
+        ui.theme.ink
+    };
+    ui.canvas.text(TABS[index], at.0 + vec2(0.0, 5.0), 13.0, ink, Weight::Bold);
+    ui.hit(at)
+}
+
+pub fn shop(ui: &mut Ui, save: &mut Save, tab: usize, toast: &mut Toast) -> Option<Nav> {
     let mut nav = None;
-    if ui.header("GARAJ", save.drops) {
+    if ui.header("MAĞAZA", save.drops) {
         nav = Some(Nav::Home);
     }
+    for i in 0..TABS.len() {
+        if tab_button(ui, i, i == tab) && i != tab {
+            nav = Some(Nav::Shop(i));
+        }
+    }
+    let footer = match tab {
+        0..=2 => {
+            let shelf = [Shelf::Car, Shelf::Road, Shelf::Sound][tab];
+            shelf_list(ui, save, shelf, toast);
+            "Damla, şehir boyadıkça kazanılır."
+        }
+        3 => {
+            jokers(ui, save, toast);
+            "Damla, şehir boyadıkça kazanılır."
+        }
+        _ => {
+            nav = drops(ui, save, toast).or(nav);
+            "Test sürümü: gerçek ödeme ve reklam yok."
+        }
+    };
+    let shown = ui.now < toast.until;
+    let (text, color) = if shown { (toast.text, ROSE) } else { (footer, ui.theme.soft) };
+    ui.canvas.text(text, vec2(240.0, 834.0), 15.0, color, Weight::Light);
+    nav
+}
+
+fn shelf_list(ui: &mut Ui, save: &mut Save, shelf: Shelf, toast: &mut Toast) {
     let (ink, soft) = (ui.theme.ink, ui.theme.soft);
-    for (i, label) in ["ARAÇLAR", "YOLLAR", "JOKERLER"].into_iter().enumerate() {
-        if ui.button(area(92.0 + 148.0 * i as f32, 124.0, 138.0, 44.0), label, i == tab) && i != tab {
-            nav = Some(Nav::Garage(i));
+    let step = if shelf == Shelf::Car { 108.0 } else { 122.0 };
+    for (i, item) in shelf.items().iter().enumerate() {
+        let y = 214.0 + step * i as f32;
+        ui.canvas.glass(&ui.theme, vec2(240.0, y), vec2(440.0, step - 12.0), 24.0);
+        match shelf {
+            Shelf::Car => {
+                let car = Car { id: 0, color: [0, 2, 1, 3, 4][i], paint: 8 };
+                draw_car(ui.canvas, i, vec2(92.0, y), 0.0, car, 2.3, 1.0, vec2(0.18, 0.2));
+            }
+            Shelf::Road => road_swatch(ui, i, vec2(96.0, y)),
+            Shelf::Sound => {
+                ui.canvas.circle(vec2(96.0, y), 30.0, fade(paint(i as u8), 0.55));
+                draw_icon(ui.canvas, Icon::SoundOn, vec2(96.0, y), 1.5, ink);
+            }
+        }
+        let title_y = if shelf == Shelf::Sound { y - 2.0 } else { y + 7.0 };
+        ui.canvas.text_left(item.name, vec2(164.0, title_y), 19.0, ink, Weight::Bold);
+        if shelf == Shelf::Sound {
+            ui.canvas.text_left("dinlemek için dokun", vec2(164.0, y + 22.0), 13.0, soft, Weight::Light);
+            if ui.hit(area(172.0, y, 290.0, step - 12.0)) {
+                platform::preview(i);
+                if !save.sound {
+                    toast.say("Sesi ana menüden aç.", ui.now);
+                }
+            }
+        }
+        let at = area(386.0, y, 112.0, 44.0);
+        let clicked = if save.selected(shelf) == i {
+            ui.canvas.pane(&ui.theme, at.0, at.1, 22.0, Some(hex(0x7FE0B8)));
+            ui.canvas.text("SEÇİLİ", at.0 + vec2(0.0, 5.0), 14.0, ink, Weight::Bold);
+            false
+        } else if save.owns(shelf, i) {
+            ui.button(at, "SEÇ", false)
+        } else {
+            price_button(ui, at, item.price, save.drops >= item.price)
+        };
+        if clicked {
+            let bought = !save.owns(shelf, i);
+            if !save.choose(shelf, i) {
+                toast.poor(ui.now);
+            } else if bought {
+                platform::sound(Sfx::Coin, 0);
+            }
+        }
+    }
+}
+
+fn jokers(ui: &mut Ui, save: &mut Save, toast: &mut Toast) {
+    let (ink, soft) = (ui.theme.ink, ui.theme.soft);
+    for (joker, icon) in Joker::ALL.into_iter().zip([Icon::Slot, Icon::Crane, Icon::Rain]) {
+        let y = 240.0 + 158.0 * joker as usize as f32;
+        ui.canvas.glass(&ui.theme, vec2(240.0, y), vec2(440.0, 144.0), 26.0);
+        ui.canvas.circle(vec2(66.0, y - 32.0), 25.0, fade(ui.theme.road(0.5), 0.45));
+        draw_icon(ui.canvas, icon, vec2(66.0, y - 32.0), 1.3, ink);
+        ui.canvas.text_left(joker.name(), vec2(104.0, y - 25.0), 21.0, ink, Weight::Bold);
+        ui.canvas.text_left(joker.about(), vec2(42.0, y + 16.0), 15.0, soft, Weight::Light);
+        let owned = format!("Sende: {}", save.jokers[joker as usize]);
+        ui.canvas.text_left(&owned, vec2(42.0, y + 50.0), 15.0, ink, Weight::Bold);
+        let at = area(386.0, y + 42.0, 112.0, 42.0);
+        if price_button(ui, at, joker.price(), save.drops >= joker.price()) {
+            if save.buy_joker(joker) {
+                platform::sound(Sfx::Coin, 0);
+            } else {
+                toast.poor(ui.now);
+            }
+        }
+    }
+}
+
+/// Damla kazanma yolları ve henüz satışta olmayan ürünler.
+fn drops(ui: &mut Ui, save: &mut Save, toast: &mut Toast) -> Option<Nav> {
+    let mut nav = None;
+    let (ink, soft) = (ui.theme.ink, ui.theme.soft);
+    let today = platform::today();
+    let row = |ui: &mut Ui, y: f32, title: &str, about: &str| {
+        ui.canvas.glass(&ui.theme, vec2(240.0, y), vec2(440.0, 88.0), 24.0);
+        ui.canvas.text_left(title, vec2(40.0, y - 5.0), 19.0, ui.theme.ink, Weight::Bold);
+        ui.canvas.text_left(about, vec2(40.0, y + 22.0), 14.0, ui.theme.soft, Weight::Light);
+    };
+
+    let ready = save.gift_ready(today);
+    let about = if ready { format!("+{DAILY_GIFT} damla seni bekliyor") } else { "Yarın yine gel".to_owned() };
+    row(ui, 210.0, "Günlük hediye", &about);
+    let at = area(386.0, 210.0, 112.0, 44.0);
+    if ready {
+        if ui.button(at, "AL", true) {
+            save.claim_gift(today);
+            platform::sound(Sfx::Coin, 0);
+        }
+    } else {
+        draw_icon(ui.canvas, Icon::Check, at.0, 1.3, hex(0x2FB394));
+    }
+
+    let left = save.ads_left(today);
+    row(ui, 308.0, "Test reklamı izle", &format!("+{AD_DROPS} damla · bugün {left} hakkın var"));
+    if ui.button(area(386.0, 308.0, 112.0, 44.0), "İZLE", left > 0) {
+        if left > 0 {
+            nav = Some(Nav::Ad(Purpose::Shop));
+        } else {
+            platform::sound(Sfx::Refuse, 0);
+            toast.say("Bugünlük bu kadar.", ui.now);
         }
     }
 
-    match tab {
-        0 | 1 => {
-            let shelf = if tab == 0 { Shelf::Car } else { Shelf::Road };
-            let items: &[race_game::meta::Item] = if tab == 0 { &CARS } else { &ROADS };
-            let step = if tab == 0 { 108.0 } else { 122.0 };
-            for (i, item) in items.iter().enumerate() {
-                let y = 214.0 + step * i as f32;
-                let selected = if tab == 0 { save.car == i } else { save.road == i };
-                ui.canvas.glass(&ui.theme, vec2(240.0, y), vec2(440.0, step - 12.0), 24.0);
-                if tab == 0 {
-                    let car = Car { id: 0, color: [0, 2, 1, 3, 4][i], paint: 8 };
-                    draw_car(ui.canvas, i, vec2(92.0, y), 0.0, car, 2.3, 1.0, vec2(0.18, 0.2));
-                } else {
-                    road_swatch(ui, i, vec2(96.0, y));
-                }
-                ui.canvas.text_left(item.name, vec2(164.0, y + 7.0), 19.0, ink, Weight::Bold);
-                let at = area(386.0, y, 112.0, 44.0);
-                let clicked = if selected {
-                    ui.canvas.pane(&ui.theme, at.0, at.1, 22.0, Some(hex(0x7FE0B8)));
-                    ui.canvas.text("SEÇİLİ", at.0 + vec2(0.0, 5.0), 14.0, ink, Weight::Bold);
-                    false
-                } else if save.owns(shelf, i) {
-                    ui.button(at, "SEÇ", false)
-                } else {
-                    price_button(ui, at, item.price, save.drops >= item.price)
-                };
-                if clicked {
-                    let bought = !save.owns(shelf, i);
-                    if save.choose(shelf, i) {
-                        platform::sound(if bought { Sfx::Coin } else { Sfx::Click }, 0);
-                    } else {
-                        platform::sound(Sfx::Refuse, 0);
-                        *poor_at = ui.now;
-                    }
-                }
-            }
-        }
-        _ => {
-            for (joker, icon) in Joker::ALL.into_iter().zip([Icon::Slot, Icon::Crane, Icon::Rain]) {
-                let y = 240.0 + 158.0 * joker as usize as f32;
-                ui.canvas.glass(&ui.theme, vec2(240.0, y), vec2(440.0, 144.0), 26.0);
-                ui.canvas.circle(vec2(66.0, y - 32.0), 25.0, fade(ui.theme.road(0.5), 0.45));
-                draw_icon(ui.canvas, icon, vec2(66.0, y - 32.0), 1.3, ink);
-                ui.canvas.text_left(joker.name(), vec2(104.0, y - 25.0), 21.0, ink, Weight::Bold);
-                ui.canvas.text_left(joker.about(), vec2(42.0, y + 16.0), 15.0, soft, Weight::Light);
-                let owned = format!("Sende: {}", save.jokers[joker as usize]);
-                ui.canvas.text_left(&owned, vec2(42.0, y + 50.0), 15.0, ink, Weight::Bold);
-                let at = area(386.0, y + 42.0, 112.0, 42.0);
-                if price_button(ui, at, joker.price(), save.drops >= joker.price()) {
-                    if save.buy_joker(joker) {
-                        platform::sound(Sfx::Coin, 0);
-                    } else {
-                        platform::sound(Sfx::Refuse, 0);
-                        *poor_at = ui.now;
-                    }
-                }
-            }
+    ui.canvas.spaced_center("YAKINDA", vec2(240.0, 400.0), 15.0, 4.0, ink, Weight::Bold);
+    ui.canvas.text("İlgini çekene dokun; ücret alınmaz.", vec2(240.0, 424.0), 14.0, soft, Weight::Light);
+    for (i, (name, about, price)) in PRODUCTS.into_iter().enumerate() {
+        let y = 482.0 + 98.0 * i as f32;
+        row(ui, y, name, about);
+        let at = area(386.0, y - 14.0, 112.0, 38.0);
+        let pressed = ui.button(at, price, false);
+        let sub = if save.interest[i] > 0 { "not edildi" } else { "yakında" };
+        ui.canvas.text(sub, vec2(386.0, y + 28.0), 12.0, soft, Weight::Bold);
+        if pressed {
+            save.interest[i] += 1;
+            toast.say("Henüz satışta değil, ücret alınmadı.", ui.now);
         }
     }
-    let poor = ui.now - *poor_at < 1.8;
-    let footer = if poor { "Yeterli damlan yok." } else { "Damla, şehir boyadıkça kazanılır." };
-    ui.canvas.text(footer, vec2(240.0, 832.0), 15.0, if poor { ROSE } else { soft }, Weight::Light);
     nav
 }
 
@@ -388,7 +537,7 @@ fn road_swatch(ui: &Ui, road: usize, at: Vec2) {
 }
 
 /// Ayarlar. `confirm`: sıfırlama için ikinci dokunuş bekleniyor.
-pub fn settings(ui: &mut Ui, save: &mut Save, confirm: &mut bool) -> Option<Nav> {
+pub fn settings(ui: &mut Ui, save: &mut Save, confirm: &mut bool, note: &mut &'static str) -> Option<Nav> {
     let mut nav = None;
     if ui.header("AYARLAR", save.drops) {
         nav = Some(Nav::Home);
@@ -405,12 +554,14 @@ pub fn settings(ui: &mut Ui, save: &mut Save, confirm: &mut bool) -> Option<Nav>
         ui.switch(vec2(414.0, y), *value);
     }
 
-    ui.canvas.glass(&ui.theme, vec2(240.0, 508.0), vec2(440.0, 292.0), 26.0);
-    ui.canvas.spaced_center("NASIL OYNANIR?", vec2(240.0, 400.0), 15.0, 3.0, ink, Weight::Bold);
+    ui.canvas.glass(&ui.theme, vec2(240.0, 505.0), vec2(440.0, 296.0), 26.0);
+    ui.canvas.spaced_center("NASIL OYNANIR?", vec2(240.0, 390.0), 15.0, 3.0, ink, Weight::Bold);
     let lines = [
         "Öndeki arabaya dokun, şehrin çevresini dönsün.",
         "Yalnızca önü açık, kendi rengindeki binayı boyar.",
-        "Boyası kalan cebe girer. Cep taşarsa kaybedersin.",
+        "Boyası kalan araba cebe girer.",
+        "Yoldaki her arabaya da cepte yer ayrılır.",
+        "Cep dolar, hiçbiri boyayamazsa kaybedersin.",
         "Cebi ne kadar boş tutarsan o kadar çok yıldız.",
         "",
         "Ek Cep: cebe bir yer daha açar.",
@@ -418,16 +569,20 @@ pub fn settings(ui: &mut Ui, save: &mut Save, confirm: &mut bool) -> Option<Nav>
         "Yağmur: cepteki arabanın boyası şehre yağar.",
     ];
     for (i, line) in lines.into_iter().enumerate() {
-        ui.canvas.text(line, vec2(240.0, 436.0 + 27.0 * i as f32), 15.0, ink, Weight::Light);
+        ui.canvas.text(line, vec2(240.0, 420.0 + 23.5 * i as f32), 15.0, ink, Weight::Light);
     }
 
+    if ui.button(area(240.0, 692.0, 320.0, 50.0), "TEST RAPORUNU GÖSTER", true) {
+        *note = platform::report(&save.report());
+    }
     let label = if *confirm { "EMİN MİSİN? TEKRAR DOKUN" } else { "İLERLEMEYİ SIFIRLA" };
-    if ui.button(area(240.0, 716.0, 320.0, 50.0), label, *confirm) {
+    if ui.button(area(240.0, 756.0, 320.0, 46.0), label, *confirm) {
         if *confirm {
             save.reset();
         }
         *confirm = !*confirm;
     }
-    ui.canvas.text("iPhone'da ses gelmiyorsa sessiz modu kapat.", vec2(240.0, 796.0), 14.0, soft, Weight::Light);
+    let footer = if note.is_empty() { "iPhone'da ses gelmiyorsa sessiz modu kapat." } else { *note };
+    ui.canvas.text(footer, vec2(240.0, 818.0), 14.0, soft, Weight::Light);
     nav
 }

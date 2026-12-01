@@ -443,6 +443,23 @@ pub fn draw_traffic(canvas: &Canvas, skin: usize, game: &Game, fx: &Fx, now: f32
     let track = game.track();
     let sun = fx.sun();
     let on_road = if game.status == Status::Won { &[][..] } else { &game.runners[..] };
+    // Hız izi: arabanın arkasında yolu izleyen boya şeridi ve egzoz pufları.
+    let unit = GRID / track.n as f32;
+    for runner in on_road.iter().filter(|r| !fx.flights.contains_key(&r.car.id)) {
+        let behind = |px: f32| path_point(track, (runner.progress - px / unit).max(-track.entry())).0;
+        let color = mix(paint(runner.car.color), WHITE, 0.2);
+        for k in 0..6 {
+            let (a, b) = (behind(15.0 + 8.0 * k as f32), behind(23.0 + 8.0 * k as f32));
+            let t = k as f32 / 6.0;
+            canvas.line(a, b, 15.0 - 10.0 * t, fade(color, 0.5 * (1.0 - t)));
+        }
+        for k in 0..3 {
+            let t = (now * 2.6 + k as f32 / 3.0 + runner.car.id as f32 * 0.17).fract();
+            let side = (noise(k + runner.car.id as usize * 3, 21) - 0.5) * 18.0;
+            let at = behind(18.0 + 40.0 * t) + vec2(side * t, side * t * 0.6);
+            canvas.circle(at, 1.5 + 3.5 * t, fade(WHITE, 0.55 * (1.0 - t)));
+        }
+    }
     for runner in on_road.iter().rev() {
         let (target, angle) = path_point(track, runner.progress);
         let at = fx.place(runner.car.id, target, now);
@@ -461,7 +478,13 @@ pub fn draw_traffic(canvas: &Canvas, skin: usize, game: &Game, fx: &Fx, now: f32
         if (0.0..0.35).contains(&age) {
             let at = cell_center(track.n, c);
             let size = GRID / track.n as f32;
-            canvas.ring(at, 6.0 + age / 0.35 * size, 2.5, fade(paint(game.board.color(c)), 1.0 - age / 0.35));
+            let t = age / 0.35;
+            canvas.ring(at, 6.0 + t * size, 2.5, fade(paint(game.board.color(c)), 1.0 - t));
+            for k in 0..4 {
+                let turn = k as f32 / 4.0 * TAU + noise(c, 22) * TAU;
+                let spark = at + Vec2::from_angle(turn) * (size * 0.4 + t * size * 0.9);
+                canvas.circle(spark, 2.6 * (1.0 - t), fade(mix(paint(game.board.color(c)), WHITE, 0.4), 1.0 - t));
+            }
         }
     }
     for &(at, angle, car, born) in &fx.poofs {
@@ -556,7 +579,8 @@ pub fn draw_dock(canvas: &Canvas, theme: &Theme, skin: usize, game: &Game, fx: &
     let full = game.pocket.len() + 1 >= capacity && !game.rules.requeue;
     let pulse = 0.5 + 0.5 * (now * 7.0).sin();
 
-    let label = format!("CEP {}/{capacity}", game.pocket.len());
+    // Yoldaki arabaların yeri de dolu sayılır.
+    let label = format!("CEP {}/{capacity}", capacity - game.free_slots());
     let warn = if full { mix(theme.soft, ROSE, 0.5 + pulse / 2.0) } else { theme.soft };
     let width = canvas.spaced_width(&label, 13.0, 2.0, Weight::Bold);
     let left = pocket_center(0, capacity.max(5)).x - 30.0;
@@ -573,6 +597,21 @@ pub fn draw_dock(canvas: &Canvas, theme: &Theme, skin: usize, game: &Game, fx: &
             canvas.border(at, slot, 13.0, 2.0, |_| fade(ROSE, 0.35 + 0.6 * pulse));
         }
     }
+    // Ayrılmış yerler: o arabanın renginde boş bir yuva.
+    let reserved = if game.status == Status::Won { &[][..] } else { &game.runners[..] };
+    for (k, runner) in reserved.iter().enumerate() {
+        let index = game.pocket.len() + k;
+        if index < capacity {
+            let at = pocket_center(index, capacity);
+            let color = paint(runner.car.color);
+            let size = vec2(slot.x - 14.0, 28.0);
+            canvas.round_rect(at, size, 8.0, fade(color, 0.20));
+            canvas.border(at, size, 8.0, 2.0, |_| fade(color, 0.85));
+            for dx in [-8.0, 0.0, 8.0] {
+                canvas.circle(at + vec2(dx, 0.0), 2.0, fade(color, 0.9));
+            }
+        }
+    }
     for (index, &car) in game.pocket.iter().enumerate() {
         let at = fx.place(car.id, pocket_center(index, capacity), now);
         draw_car(canvas, skin, at, 0.0, car, 1.45, 1.0, sun * 0.35);
@@ -587,6 +626,8 @@ pub fn draw_dock(canvas: &Canvas, theme: &Theme, skin: usize, game: &Game, fx: &
         for (depth, &car) in queue.iter().take(3).enumerate().rev() {
             let (scale, alpha) = [(2.15, 1.0), (1.55, 0.9), (1.35, 0.6)][depth];
             let alpha = if marks.crane { 1.0 } else { alpha };
+            // Cepte yer yoksa sıradakiler soluk durur.
+            let alpha = if game.free_slots() == 0 { alpha * 0.4 } else { alpha };
             let at = fx.place(car.id, vec2(x, QUEUE_Y[depth]), now);
             draw_car(canvas, skin, at, 0.0, car, scale, alpha, sun * 0.3);
         }

@@ -1,4 +1,4 @@
-# Renk Turu: tasarım ve plan (v2)
+# Renk Turu: tasarım ve plan (v3)
 
 Rengi solmuş bir İstanbul'un çevresinde dönen arabalar binaları yeniden boyar.
 Her bölümün sonunda şehirde bir resim belirir ve kartpostal olarak albüme girer.
@@ -16,17 +16,36 @@ Fark: blok yok edilmez; şehir canlanır, ses çıkarır ve hatıra bırakır.
 6. Bulunduğu noktadan içeri dik bakar: gördüğü ilk boyanmamış bina kendi rengindeyse boyar.
 7. Boyası biten araba ayrılır; kalan araba 5 yerlik cebe girer.
 8. Aynı anda yolda en fazla 5 araba olur.
-9. Cep doluyken bir araba daha gelirse oyun biter.
-10. Yıldız: cepte en çok 0-2 araba beklediyse 3, 3-4 ise 2, daha çoksa 1.
+9. **Yoldaki her arabanın cepte yeri ayrılıdır** (v3). Boş yer yoksa sıradan araba çıkamaz.
+10. Cep dolu, yol boş ve cepteki hiçbir araba boyayamıyorsa oyun biter.
+11. Yıldız: cepte en çok 0-2 araba beklediyse 3, 3-4 ise 2, daha çoksa 1.
+
+### Kural 9 neden eklendi?
+
+Gerçek bir oyuncu, düşünmeden sıralara ve cebe hızlı hızlı dokunarak 6-7 bölüm geçti.
+Yoldaki arabalar cepte yer kaplamadığı için cep fiilen 10 arabalıktı.
+Hızlı dokunan bir botla (`solver::spam_win_rate`) ölçüm, kazanma oranı (%):
+
+| Bölüm | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
+|-------|---|---|---|---|---|---|---|---|---|----|----|----|----|----|----|
+| v2 | 100 | 100 | 100 | 93 | 98 | 90 | 90 | 46 | 65 | 62 | 93 | 47 | 77 | 20 | 30 |
+| v3 | 100 | 100 | 45 | 20 | 13 | 14 | 6 | 2 | 6 | 13 | 6 | 1 | 4 | 0 | 3 |
+
+16-24. bölümler: 0-7. İlk iki bölüm bilerek serbesttir (öğrenme).
+`rapid_tapping_does_not_beat_the_levels` testi bu sınırı korur.
+
+## Bölümler
+
+24 bölüm: 8×8'den 20×20'ye. Bölüm haritası ve albüm iki sayfadır.
 
 ## Oyun modları
 
 | Mod | Ne oynanır | Fark | Ödül (damla) |
 |-----|-----------|------|--------------|
-| Yolculuk | 15 İstanbul bölümü, sırayla açılır | Temel kurallar | ilk geçiş 50 + yıldız × 10; tekrar 10 + yıldız × 5 |
-| Günün Çinisi | Her gün yeni, simetrik bir çini deseni | Herkese aynı, günde bir ödül | 80 + seri × 10 (en çok +70) |
-| Trafik Saati | Peş peşe küçük çiniler, süreye karşı | 75 sn; her çini +25 sn; arabalar hızlı | her çini 12 |
-| Sakin | Açtığın bölümler | Kaybetmek yok: taşan araba sıraya döner | yok |
+| Yolculuk | 24 İstanbul bölümü, sırayla açılır | Temel kurallar | ilk geçiş 50 + yıldız × 10; tekrar 10 + yıldız × 5 |
+| Günün Çinisi | Her gün yeni, simetrik 14×14 çini, 5 renk | Herkese aynı, günde bir ödül | 80 + seri × 10 (en çok +70) |
+| Trafik Saati | Peş peşe 10×10 çiniler, süreye karşı | 80 sn; her çini +24 sn; arabalar hızlı | her çini 12 |
+| Sakin | Açtığın bölümler | Kaybetmek yok: araba sıraya döner | yok |
 
 ## Jokerler
 
@@ -36,56 +55,78 @@ Fark: blok yok edilmez; şehir canlanır, ses çıkarır ve hatıra bırakır.
 | Vinç | Sıradaki arkadaki arabalardan birini gönder | 80 |
 | Yağmur | Cepteki bir arabanın tüm boyası şehre yağar | 100 |
 
-Kaybedince bir kez **Devam et** (90 damla): cebe bir yer eklenir, yoldaki arabalar
-sıraların başına döner. (Trafik Saati'nde yoktur.)
+Kaybedince bir kez **devam**: 90 damla ya da test reklamı. Cebe bir yer eklenir,
+yoldaki arabalar sıraların başına döner. (Trafik Saati'nde yoktur.)
 
-Jokerlerin hiçbiri boya dengesini bozmaz; bölüm her zaman bitirilebilir kalır.
+## Para kazanma planı
 
-## Para: Damla
+**Şu an her şey test modudur: gerçek ödeme ve gerçek reklam yoktur.**
 
-Başlangıç: 120 damla ve her jokerden 1 tane. Harcama: joker, araba stili, yol teması.
-Her 5 yeni kartpostalda 150 damla armağan. Gerçek parayla satış yoktur.
+- Damla: bölüm ödülleri, günlük hediye (30), ödüllü test reklamı (40, günde 5).
+- Ödüllü reklam yerleri: mağaza, bölüm ödülünü 2×, kaybedince devam.
+- Geçiş (zorunlu) reklam yok: erken testte oyuncuyu kaçırır.
+- Can sistemi yok.
+- "Yakında" ürünleri: Başlangıç Paketi, Damla Kavanozu, Reklamsız. Fiyatlar
+  deneme amaçlıdır; dokunuşlar ilgi olarak sayılır.
+- Mağaza: 5 araba, 4 yol, 4 ses paketi, 3 joker.
 
-## Stiller
+Aşamalar:
 
-- Arabalar: Klasik, Taksi, Spor, Nostaljik Tramvay, Dolmuş.
-- Yollar: Pastel, Gün Batımı, Nane, Okyanus.
-- Görünüm: Açık (gündüz) ve Koyu (gece; boyanan binaların pencereleri yanar).
+1. **Şimdi:** aile ve arkadaş testi, test raporuyla.
+2. **Web portalı:** ör. CrazyGames. Yalnızca kendi reklam SDK'ları kullanılabilir
+   (ödüllü + oyun arası), gelir paylaşımlıdır. `ads.rs` bu SDK'ya bağlanır.
+3. **Mobil mağaza:** reklam SDK'sı, uygulama içi satın alma, geliştirici hesabı,
+   gizlilik metni ve yaş derecelendirmesi gerekir.
+
+## Ölçerek karar verme
+
+Büyük casual stüdyoların ortak yöntemi: küçük bir kitleye aç, bölüm başına
+başarısızlık ve geri dönüş oranlarını ölç, zorluğu veriye göre ayarla.
+
+- Ayarlar > **Test raporunu göster**: bölüm başına deneme/kazanma/yıldız,
+  izlenen test reklamı, ürün ilgisi, Trafik Saati rekoru. Rapor cihazda tutulur,
+  hiçbir yere gönderilmez.
+- Önerilen hedefler (deneme başına kazanma): 1-3. bölüm %90+, 4-10 %40-70,
+  11 ve sonrası %20-50.
+- Karar kuralı: bir bölümde kazanmak ortalama 5+ deneme istiyorsa kolaylaştır;
+  herkes ilk denemede geçiyorsa zorlaştır.
+- Yayından sonra: geri dönüş (1. gün, 7. gün). Casual/puzzle Android için anılan
+  kaba kıyas: 1. gün %28-32, 7. gün %9-12. Bunu ölçmek analitik eklemeyi gerektirir.
 
 ## Görsel dil: pastel cam
 
 - Arkada yavaşça süzülen yumuşak renk bulutları.
-- Buzlu cam paneller: yarı saydam dolgu, üstte parlama, ince ışıklı kenar, yumuşak gölge.
-- Cam gibi parlayan yol, binalar ve araba tavanları.
+- Buzlu cam paneller, cam gibi parlayan yol, binalar ve araba tavanları.
+- Hareket eden arabanın arkasında renkli iz ve puflar; boyanan binadan kıvılcım.
+- Cepte, yoldaki arabaya ayrılan yer o renkte boş yuva olarak görünür.
 - Şehir boyandıkça gölgeler döner (gün akar).
 
 ## Ses
 
-- Her boyanan bina beş sesli dizide bir nota çalar; art arda boyama melodi olur.
-- Araba kalkışı, park, uyarı, kazanma, kaybetme, joker ve damla sesleri.
-- Çok hafif bir fon müziği (ayarlardan kapatılır).
-- Sesler dosya değil, tarayıcıda üretilir (`web/renk.js`). **Android APK şimdilik sessizdir.**
+- Boyama melodisi 16 notalık bir tur. Paketler: Kalimba, Cam Çan, Piyano, Retro.
+- Yolda araba varken hafif motor uğultusu.
+- Sesler dosya değil, tarayıcıda üretilir (`web/renk.js`). **Android APK sessizdir.**
 
 ## Teknik
 
 - Rust + macroquad. Web (WASM), Android, bilgisayar.
 - Mantık (testli, çizimden bağımsız): `game.rs`, `levels.rs`, `solver.rs`, `generator.rs`, `meta.rs`.
-- Ekran: `main.rs`, `screens.rs`, `play.rs`, `scene.rs`, `ui.rs`, `draw.rs`, `theme.rs`.
-- `platform.rs`: ses, kayıt, tarih. Web'de `web/renk.js` ile; kayıt tarayıcının yerel deposunda.
+- Ekran: `main.rs`, `screens.rs`, `play.rs`, `scene.rs`, `ui.rs`, `draw.rs`, `theme.rs`, `ads.rs`.
+- `platform.rs`: ses, kayıt, tarih, rapor. Web'de `web/renk.js` ile.
 - `main` güncellenince GitHub Actions web sürümünü GitHub Pages'e, APK'yı "test" sürümüne koyar.
 
 ### Yeni bölüm eklemek
 
 `levels.rs` içine kare resim ve üç araba sırası yazılır. Sıraları bulmak için:
 
-    cargo test --lib -- --ignored --nocapture sira_ara
+    cargo test --release --lib -- --ignored --nocapture sira_ara
 
-`cargo test` boya dengesini ve her bölümün çözülebildiğini denetler.
+Zorluk tablosu için: `cargo test --release --lib -- --ignored --nocapture spam_olc`
 
 ## Sonraki adımlar
 
-- [ ] İnsan testi: jokerler anlaşılıyor mu, fiyatlar ve zorluk doğru mu?
-- [ ] Android'de ses (macroquad ses kütüphanesi eklenecek)
+- [ ] İnsan testi: yeni cep kuralı anlaşılıyor mu? 3-6. bölümler fazla sert mi?
+- [ ] Web portalına başvuru ve gerçek reklam SDK'sı
+- [ ] Android'de ses
 - [ ] Daha çok kartpostal paketi (Kapadokya, İzmir...)
 - [ ] Başarımlar ve paylaşılabilir günlük sonuç
-- [ ] itch.io sayfası ve kapak görseli

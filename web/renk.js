@@ -4,7 +4,8 @@
   var KEY = "renk-turu";
   var ctx = null, master = null, hiss = null;
   var soundOn = true, musicOn = true;
-  var stats = { effects: 0, chords: 0 };
+  var stats = { effects: 0, chords: 0, engine: 0, pack: 0 };
+  var pack = 0, engine = null;
 
   // Telefon tarayıcıları sesi ancak bir dokunuşun içinde açar.
   function unlock() {
@@ -66,16 +67,127 @@
   // Beş sesli dizi: art arda boyanan binalar melodi olur.
   var SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760];
 
+  // Boyama melodisi: büyük pentatonikte 16 notalık bir tur.
+  var NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
+  var TUNE = [0, 2, 3, 5, 4, 3, 2, 4, 3, 5, 6, 7, 5, 4, 3, 1];
+
+  // Sıra src/meta.rs içindeki SOUNDS ile aynıdır.
+  var PACKS = [
+    // Kalimba: yumuşak gövde ve kısa metal "tık".
+    function (f, d) {
+      tone(f, d, 0.5, 0.17, "sine", 0, 0.004);
+      tone(f * 5.4, d, 0.06, 0.035, "sine", 0, 0.002);
+      tone(f / 2, d, 0.22, 0.04, "triangle");
+    },
+    // Cam çan: tiz, uzun çınlama.
+    function (f, d) {
+      tone(f * 2, d, 0.9, 0.08, "sine", 0, 0.003);
+      tone(f * 5.52, d, 0.35, 0.025, "sine", 0, 0.002);
+    },
+    // Piyano: bir oktav aşağıda dolgun.
+    function (f, d) {
+      tone(f / 2, d, 0.7, 0.16, "triangle", 0, 0.006);
+      tone(f, d, 0.4, 0.06, "sine", 0, 0.006);
+      tone(f * 1.5, d, 0.2, 0.015);
+    },
+    // Retro: eski oyun konsolu.
+    function (f, d) {
+      tone(f, d, 0.09, 0.06, "square", 0, 0.002);
+      tone(f * 2, d + 0.05, 0.08, 0.035, "square", 0, 0.002);
+    },
+  ];
+  function note(step, delay) {
+    PACKS[pack](NOTES[TUNE[step % TUNE.length]], delay);
+  }
+
+  // Yolda araba varken hafif, pırpırlı bir motor uğultusu.
+  function setEngine(cars) {
+    if (!ctx || ctx.state !== "running") return;
+    var want = soundOn && !document.hidden ? Math.min(cars, 5) : 0;
+    if (!engine) {
+      if (!want) return;
+      var gain = ctx.createGain(), filter = ctx.createBiquadFilter();
+      var low = ctx.createOscillator(), high = ctx.createOscillator();
+      var wobble = ctx.createOscillator(), depth = ctx.createGain(), body = ctx.createGain();
+      gain.gain.value = 0;
+      filter.type = "lowpass";
+      filter.frequency.value = 520;
+      low.type = "sawtooth";
+      high.type = "triangle";
+      wobble.frequency.value = 13;
+      depth.gain.value = 0.35;
+      body.gain.value = 0.65;
+      wobble.connect(depth);
+      depth.connect(body.gain);
+      low.connect(body);
+      high.connect(body);
+      body.connect(filter);
+      filter.connect(gain);
+      gain.connect(master);
+      low.start();
+      high.start();
+      wobble.start();
+      engine = { gain: gain, low: low, high: high, cars: 0 };
+    }
+    if (want === engine.cars) return;
+    var at = ctx.currentTime;
+    engine.gain.gain.setTargetAtTime(want ? 0.016 + 0.006 * want : 0, at, 0.09);
+    engine.low.frequency.setTargetAtTime(92 + 8 * want, at, 0.15);
+    engine.high.frequency.setTargetAtTime(139 + 12 * want, at, 0.15);
+    engine.cars = stats.engine = want;
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) setEngine(0);
+  });
+
+  // Test raporu: kopyalama ancak gerçek bir düğme dokunuşuyla çalışır (iOS).
+  function showReport(text) {
+    var old = document.getElementById("renk-report");
+    if (old) old.remove();
+    var opened = Date.now();
+    var box = document.createElement("div");
+    box.id = "renk-report";
+    box.style.cssText = "position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;" +
+      "background:rgba(20,18,40,.7);font-family:-apple-system,system-ui,sans-serif";
+    var card = document.createElement("div");
+    card.style.cssText = "width:min(90vw,420px);background:#fff;border-radius:22px;padding:18px;display:flex;" +
+      "flex-direction:column;gap:10px";
+    var area = document.createElement("textarea");
+    area.readOnly = true;
+    area.value = text;
+    area.style.cssText = "height:46vh;font:14px ui-monospace,monospace;border:1px solid #ccc;border-radius:12px;" +
+      "padding:10px;resize:none;color:#222;background:#f7f6fc";
+    card.appendChild(area);
+    function button(label, action) {
+      var b = document.createElement("button");
+      b.textContent = label;
+      b.style.cssText = "font-size:16px;font-weight:600;padding:12px;border:0;border-radius:999px;" +
+        "background:#2f2a55;color:#fff";
+      b.onclick = function () { if (Date.now() - opened > 400) action(b); };
+      card.appendChild(b);
+    }
+    button("Kopyala", function (b) {
+      function fallback() {
+        area.select();
+        b.textContent = document.execCommand("copy") ? "Kopyalandı" : "Metni seçip kopyala";
+      }
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(function () { b.textContent = "Kopyalandı"; }, fallback);
+      } else fallback();
+    });
+    if (navigator.share) {
+      button("Paylaş", function () { navigator.share({ text: text }).catch(function () {}); });
+    }
+    button("Kapat", function () { box.remove(); });
+    box.appendChild(card);
+    document.body.appendChild(box);
+  }
+
   // Sıra src/platform.rs içindeki Sfx ile aynıdır.
   var EFFECTS = [
     function () { tone(660, 0, 0.07, 0.16, "sine", 500); },
     function () { whoosh(0.3, 0.16, 400, 2400); tone(170, 0, 0.2, 0.12, "triangle", 340); },
-    function (step) {
-      var note = step % (SCALE.length * 2 - 2);
-      var freq = SCALE[note < SCALE.length ? note : SCALE.length * 2 - 2 - note];
-      tone(freq, 0, 0.32, 0.15);
-      tone(freq * 2, 0, 0.12, 0.04);
-    },
+    function (step) { note(step, 0); },
     function () { tone(1318.5, 0, 0.14, 0.1); tone(1760, 0.07, 0.24, 0.09); },
     function () { tone(280, 0, 0.18, 0.24, "triangle", 140); },
     function () { tone(494, 0, 0.12, 0.2, "triangle"); tone(494, 0.17, 0.12, 0.2, "triangle"); },
@@ -138,6 +250,17 @@
     env.renk_today = function () {
       var now = new Date();
       return Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000);
+    };
+    env.renk_pack = function (id) {
+      pack = stats.pack = PACKS[id] ? id : 0;
+    };
+    env.renk_preview = function (id) {
+      if (!soundOn || !ctx || ctx.state !== "running" || !PACKS[id]) return;
+      for (var i = 0; i < 6; i++) PACKS[id](NOTES[TUNE[i]], i * 0.14);
+    };
+    env.renk_engine = setEngine;
+    env.renk_report = function (ptr, len) {
+      showReport(new TextDecoder().decode(new Uint8Array(wasm_memory.buffer, ptr, len)));
     };
     env.renk_theme = function (dark) {
       var color = dark ? "#15132B" : "#F3F2F9";

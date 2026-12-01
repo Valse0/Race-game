@@ -170,6 +170,8 @@ pub enum Tap {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Refusal {
     LoopFull,
+    /// Cepte ayrılacak yer yok.
+    NoRoom,
     Nothing,
 }
 
@@ -248,6 +250,18 @@ impl Game {
         }
     }
 
+    /// Ne cepte duran ne de yoldaki bir arabaya ayrılmış yer sayısı.
+    pub fn free_slots(&self) -> usize {
+        self.capacity.saturating_sub(self.pocket.len() + self.runners.len())
+    }
+
+    /// Cep dolu, yol boş ve cepteki hiçbir araba boyayamıyor.
+    fn stuck(&self) -> bool {
+        self.runners.is_empty()
+            && self.pocket.len() >= self.capacity
+            && self.pocket.iter().all(|c| self.board.clone().lap(c.color, 1) == 0)
+    }
+
     /// Arabayı döngüye gönderir.
     pub fn tap(&mut self, tap: Tap) -> Result<Car, Refusal> {
         if self.status != Status::Playing || self.car_at(tap).is_none() {
@@ -255,6 +269,11 @@ impl Game {
         }
         if self.runners.len() >= LOOP_LIMIT {
             return Err(Refusal::LoopFull);
+        }
+        // Yoldaki her arabanın cepte yeri ayrılıdır; sıradan yeni araba ancak
+        // boş yer varsa çıkar. Cepteki araba zaten kendi yerini taşır.
+        if matches!(tap, Tap::Queue(_)) && self.free_slots() == 0 {
+            return Err(Refusal::NoRoom);
         }
         let car = match tap {
             Tap::Queue(column) => self.queues[column].pop_front().ok_or(Refusal::Nothing)?,
@@ -271,6 +290,9 @@ impl Game {
         }
         if self.runners.len() >= LOOP_LIMIT {
             return Err(Refusal::LoopFull);
+        }
+        if self.free_slots() == 0 {
+            return Err(Refusal::NoRoom);
         }
         let car = self.queues.get_mut(column).and_then(|q| q.remove(depth)).ok_or(Refusal::Nothing)?;
         self.launch(car);
@@ -368,19 +390,6 @@ impl Game {
                 self.runners.remove(i);
                 events.push(Event::Spent { car: runner.car, progress: runner.progress });
             } else if runner.progress >= track.length() {
-                let full = self.pocket.len() >= self.capacity;
-                if full && self.rules.requeue {
-                    self.runners.remove(i);
-                    let column = self.shortest_queue();
-                    self.queues[column].push_back(runner.car);
-                    events.push(Event::Requeued { car: runner.car, column });
-                    continue;
-                }
-                if full {
-                    self.status = Status::Lost;
-                    events.push(Event::Lost);
-                    break;
-                }
                 self.runners.remove(i);
                 self.pocket.push(runner.car);
                 self.peak_pocket = self.peak_pocket.max(self.pocket.len());
@@ -388,6 +397,18 @@ impl Game {
                 events.push(Event::Parked { car: runner.car, idle });
             } else {
                 i += 1;
+            }
+        }
+        if self.status == Status::Playing && self.stuck() {
+            if self.rules.requeue {
+                // Sakin mod: en eski araba sıraya döner, yer açılır.
+                let car = self.pocket.remove(0);
+                let column = self.shortest_queue();
+                self.queues[column].push_front(car);
+                events.push(Event::Requeued { car, column });
+            } else {
+                self.status = Status::Lost;
+                events.push(Event::Lost);
             }
         }
         events
@@ -460,20 +481,6 @@ mod tests {
         assert_eq!(game.status, Status::Won);
     }
 
-    #[test]
-    fn full_pocket_loses() {
-        let queue: VecDeque<Car> = (0..6).map(|id| car(id, 1, 1)).collect();
-        let mut game = Game::new(ring(), vec![queue, VecDeque::new(), VecDeque::new()]);
-        for _ in 0..5 {
-            game.tap(Tap::Queue(0)).unwrap();
-            finish_laps(&mut game);
-        }
-        assert_eq!((game.status, game.pocket.len()), (Status::Playing, 5));
-        game.tap(Tap::Queue(0)).unwrap();
-        finish_laps(&mut game);
-        assert_eq!(game.status, Status::Lost);
-    }
-
     fn small_cars(count: u32) -> Game {
         let queue: VecDeque<Car> = (0..count).map(|id| car(id, 1, 1)).collect();
         Game::new(ring(), vec![queue, VecDeque::new(), VecDeque::new()])
@@ -487,30 +494,51 @@ mod tests {
     }
 
     #[test]
-    fn extra_slot_and_revive_each_work_once() {
+    fn pocket_full_of_blocked_cars_loses() {
+        let mut game = small_cars(6);
+        send(&mut game, 4);
+        assert_eq!((game.status, game.pocket.len()), (Status::Playing, 4));
+        send(&mut game, 1);
+        assert_eq!(game.status, Status::Lost);
+    }
+
+    #[test]
+    fn every_car_on_the_road_reserves_a_pocket_slot() {
+        let mut game = small_cars(6);
+        for _ in 0..5 {
+            game.tap(Tap::Queue(0)).unwrap();
+        }
+        assert_eq!((game.free_slots(), game.tap(Tap::Queue(0))), (0, Err(Refusal::LoopFull)));
         let mut game = small_cars(8);
+        send(&mut game, 3);
+        game.tap(Tap::Queue(0)).unwrap();
+        game.tap(Tap::Queue(0)).unwrap();
+        assert_eq!(game.tap(Tap::Queue(0)), Err(Refusal::NoRoom));
+        // Cepteki araba kendi yerini taşıdığı için çıkabilir.
+        assert!(game.tap(Tap::Pocket(0)).is_ok());
+    }
+
+    #[test]
+    fn extra_slot_and_revive_each_work_once() {
+        let mut game = small_cars(9);
         assert!(game.add_slot());
         assert!(!game.add_slot());
-        send(&mut game, 7);
+        send(&mut game, 6);
         assert_eq!(game.status, Status::Lost);
         assert!(game.revive());
-        assert_eq!((game.status, game.pocket.len(), game.runners.len()), (Status::Playing, 6, 0));
-        assert_eq!(game.queues[1].front().map(|c| c.id), Some(6));
+        assert_eq!((game.status, game.pocket.len(), game.free_slots()), (Status::Playing, 6, 1));
         assert_eq!(game.stars(), 1);
         send(&mut game, 1);
-        assert_eq!((game.status, game.pocket.len()), (Status::Playing, 7));
-        game.tap(Tap::Queue(1)).unwrap();
-        finish_laps(&mut game);
         assert_eq!(game.status, Status::Lost);
         assert!(!game.revive());
     }
 
     #[test]
-    fn zen_sends_overflow_back_to_a_queue() {
+    fn zen_sends_a_car_back_to_a_queue_instead_of_losing() {
         let mut game = small_cars(6).with_rules(Rules::ZEN);
-        send(&mut game, 6);
-        assert_eq!((game.status, game.pocket.len()), (Status::Playing, 5));
-        assert_eq!(game.queues.iter().map(|q| q.len()).sum::<usize>(), 1);
+        send(&mut game, 5);
+        assert_eq!((game.status, game.pocket.len()), (Status::Playing, 4));
+        assert_eq!(game.queues.iter().map(|q| q.len()).sum::<usize>(), 2);
     }
 
     #[test]

@@ -1,5 +1,5 @@
 //! İlerleme, para (damla), jokerler, mağaza ve kayıt biçimi.
-use crate::levels::COUNT;
+use crate::levels::{COUNT, LEVELS};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Joker {
@@ -30,6 +30,19 @@ pub const REVIVE_PRICE: u32 = 90;
 const POSTCARD_SET: u32 = 5;
 const SET_GIFT: u32 = 150;
 
+/// Ödüllü reklam başına damla ve günlük sınır.
+pub const AD_DROPS: u32 = 40;
+pub const AD_CAP: u32 = 5;
+pub const DAILY_GIFT: u32 = 30;
+
+/// Satışa açılmamış ürünler: ad, açıklama, düşünülen fiyat.
+/// Gerçek ödeme yoktur; yalnızca ilgi sayılır.
+pub const PRODUCTS: [(&str, &str, &str); 3] = [
+    ("Başlangıç Paketi", "500 damla + her jokerden 3", "49,99 TL"),
+    ("Damla Kavanozu", "1500 damla", "99,99 TL"),
+    ("Reklamsız", "Ödüller reklam izlemeden gelir", "129,99 TL"),
+];
+
 pub struct Item {
     pub name: &'static str,
     pub price: u32,
@@ -50,10 +63,28 @@ pub const ROADS: [Item; 4] = [
     Item { name: "Okyanus", price: 400 },
 ];
 
+pub const SOUNDS: [Item; 4] = [
+    Item { name: "Kalimba", price: 0 },
+    Item { name: "Cam Çan", price: 200 },
+    Item { name: "Piyano", price: 300 },
+    Item { name: "Retro", price: 350 },
+];
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Shelf {
     Car,
     Road,
+    Sound,
+}
+
+impl Shelf {
+    pub fn items(self) -> &'static [Item] {
+        match self {
+            Shelf::Car => &CARS,
+            Shelf::Road => &ROADS,
+            Shelf::Sound => &SOUNDS,
+        }
+    }
 }
 
 pub struct Reward {
@@ -81,6 +112,18 @@ pub struct Save {
     pub daily_day: u32,
     streak: u32,
     pub rush_best: u32,
+    sounds_owned: u32,
+    pub pack: usize,
+    /// Hediyenin son alındığı gün.
+    gift_day: u32,
+    ad_day: u32,
+    ads_today: u32,
+    pub ads_watched: u32,
+    /// Satıştaki olmayan ürünlere dokunma sayısı.
+    pub interest: [u32; 3],
+    /// Bölüm başına deneme ve kazanma: denge ayarı için ölçüm.
+    pub plays: [u32; COUNT],
+    pub wins: [u32; COUNT],
 }
 
 impl Default for Save {
@@ -99,6 +142,15 @@ impl Default for Save {
             daily_day: 0,
             streak: 0,
             rush_best: 0,
+            sounds_owned: 1,
+            pack: 0,
+            gift_day: 0,
+            ad_day: 0,
+            ads_today: 0,
+            ads_watched: 0,
+            interest: [0; 3],
+            plays: [0; COUNT],
+            wins: [0; COUNT],
         }
     }
 }
@@ -192,6 +244,7 @@ impl Save {
         let mask = match shelf {
             Shelf::Car => self.cars_owned,
             Shelf::Road => self.roads_owned,
+            Shelf::Sound => self.sounds_owned,
         };
         mask & (1 << index) != 0
     }
@@ -199,11 +252,7 @@ impl Save {
     /// Sahipse seçer, değilse satın alıp seçer. Para yetmezse `false`.
     pub fn choose(&mut self, shelf: Shelf, index: usize) -> bool {
         if !self.owns(shelf, index) {
-            let price = match shelf {
-                Shelf::Car => CARS[index].price,
-                Shelf::Road => ROADS[index].price,
-            };
-            if !self.spend(price) {
+            if !self.spend(shelf.items()[index].price) {
                 return false;
             }
         }
@@ -216,8 +265,70 @@ impl Save {
                 self.roads_owned |= 1 << index;
                 self.road = index;
             }
+            Shelf::Sound => {
+                self.sounds_owned |= 1 << index;
+                self.pack = index;
+            }
         }
         true
+    }
+
+    pub fn selected(&self, shelf: Shelf) -> usize {
+        match shelf {
+            Shelf::Car => self.car,
+            Shelf::Road => self.road,
+            Shelf::Sound => self.pack,
+        }
+    }
+
+    pub fn gift_ready(&self, day: u32) -> bool {
+        self.gift_day != day
+    }
+
+    pub fn claim_gift(&mut self, day: u32) -> u32 {
+        if !self.gift_ready(day) {
+            return 0;
+        }
+        self.gift_day = day;
+        self.drops += DAILY_GIFT;
+        DAILY_GIFT
+    }
+
+    /// Mağazada bugün kalan ödüllü reklam hakkı.
+    pub fn ads_left(&self, day: u32) -> u32 {
+        AD_CAP - if self.ad_day == day { self.ads_today.min(AD_CAP) } else { 0 }
+    }
+
+    pub fn reward_shop_ad(&mut self, day: u32) -> u32 {
+        if self.ads_left(day) == 0 {
+            return 0;
+        }
+        if self.ad_day != day {
+            (self.ad_day, self.ads_today) = (day, 0);
+        }
+        self.ads_today += 1;
+        self.drops += AD_DROPS;
+        AD_DROPS
+    }
+
+    /// Kopyalanıp gönderilebilen oyun testi özeti.
+    pub fn report(&self) -> String {
+        let mut lines = vec![
+            "Renk Turu v3 test raporu".to_owned(),
+            format!("damla {} · izlenen test reklamı {}", self.drops, self.ads_watched),
+            format!(
+                "ürün ilgisi: başlangıç {} · kavanoz {} · reklamsız {}",
+                self.interest[0], self.interest[1], self.interest[2]
+            ),
+            format!("trafik saati rekoru {}", self.rush_best),
+            "bölüm: deneme/kazanma, yıldız".to_owned(),
+        ];
+        for (i, level) in LEVELS.iter().enumerate() {
+            if self.plays[i] > 0 || self.stars[i] > 0 {
+                lines.push(format!("{} {}: {}/{}, {}", i + 1, level.name, self.plays[i], self.wins[i], self.stars[i]));
+            }
+        }
+        lines.join("\n")
     }
 
     pub fn encode(&self) -> String {
@@ -231,6 +342,11 @@ impl Save {
             format!("settings={}", join(&[self.sound as u32, self.music as u32, self.dark as u32])),
             format!("daily={}", join(&[self.daily_day, self.streak])),
             format!("rush={}", self.rush_best),
+            format!("packs={}", join(&[self.sounds_owned, self.pack as u32])),
+            format!("shop={}", join(&[self.gift_day, self.ad_day, self.ads_today, self.ads_watched])),
+            format!("interest={}", join(&self.interest)),
+            format!("plays={}", join(&self.plays)),
+            format!("wins={}", join(&self.wins)),
         ]
         .join("\n")
     }
@@ -244,6 +360,18 @@ impl Save {
                 continue;
             };
             match (key, values.as_slice()) {
+                ("packs", &[owned, pack]) => {
+                    save.sounds_owned = owned | 1;
+                    if (pack as usize) < SOUNDS.len() && save.owns(Shelf::Sound, pack as usize) {
+                        save.pack = pack as usize;
+                    }
+                }
+                ("shop", &[gift, day, today, watched]) => {
+                    (save.gift_day, save.ad_day, save.ads_today, save.ads_watched) = (gift, day, today, watched);
+                }
+                ("interest", &[a, b, c]) => save.interest = [a, b, c],
+                ("plays", values) => save.plays.iter_mut().zip(values).for_each(|(slot, &v)| *slot = v),
+                ("wins", values) => save.wins.iter_mut().zip(values).for_each(|(slot, &v)| *slot = v),
                 ("drops", &[drops]) => save.drops = drops,
                 ("stars", stars) => {
                     for (slot, &s) in save.stars.iter_mut().zip(stars) {
@@ -326,5 +454,28 @@ mod tests {
         assert_eq!((save.car, save.drops), (0, 120));
         assert!(save.buy_joker(Joker::Rain) && !save.buy_joker(Joker::Rain));
         assert_eq!(save.jokers[Joker::Rain as usize], 2);
+    }
+
+    #[test]
+    fn gift_is_daily_and_shop_ads_are_capped() {
+        let mut save = Save::default();
+        assert_eq!((save.claim_gift(5), save.claim_gift(5), save.claim_gift(6)), (30, 0, 30));
+        for _ in 0..AD_CAP {
+            assert_eq!(save.reward_shop_ad(5), AD_DROPS);
+        }
+        assert_eq!((save.reward_shop_ad(5), save.ads_left(6)), (0, AD_CAP));
+    }
+
+    #[test]
+    fn new_fields_survive_a_round_trip_and_old_saves_load() {
+        let mut save = Save { drops: 900, pack: 0, ..Save::default() };
+        save.choose(Shelf::Sound, 2);
+        save.claim_gift(9);
+        save.plays[20] = 4;
+        save.interest = [1, 0, 2];
+        assert_eq!(Save::decode(&save.encode()), save);
+        // v2 kaydı: 15 bölümlük yıldız listesi.
+        let old = Save::decode("drops=300\nstars=3,2,1,0,0,0,0,0,0,0,0,0,0,0,0");
+        assert_eq!((old.drops, old.stars[2], old.next_level()), (300, 1, 3));
     }
 }

@@ -69,15 +69,16 @@ fn search(
         return false;
     }
     *budget -= 1;
+    // Cep doluysa sıradan araba çıkamaz.
+    if node.pocket.len() >= capacity {
+        return false;
+    }
     for column in 0..COLUMNS {
         let Some(&car) = queues[column].get(node.next[column]) else { continue };
         let mut child = node.clone();
         child.next[column] += 1;
         let left = car.paint - child.board.lap(car.color, car.paint);
         if left > 0 {
-            if child.pocket.len() >= capacity {
-                continue;
-            }
             child.pocket.push(Car { paint: left, ..car });
         }
         let mark = path.len();
@@ -104,7 +105,8 @@ pub fn careless_win_rate(game: &Game, games: u32) -> u32 {
                 }
                 // (sütun mu, sıra numarası)
                 let fronts = (0..COLUMNS)
-                    .filter_map(|c| queues[c].get(node.next[c]).map(|&car| (true, c, car)));
+                    .filter_map(|c| queues[c].get(node.next[c]).map(|&car| (true, c, car)))
+                    .filter(|_| node.pocket.len() < game.capacity);
                 let parked = node.pocket.iter().enumerate().map(|(i, &car)| (false, i, car));
                 let all: Vec<(bool, usize, Car)> = fronts.chain(parked).collect();
                 let mut pool: Vec<(bool, usize, Car)> =
@@ -123,9 +125,6 @@ pub fn careless_win_rate(game: &Game, games: u32) -> u32 {
                 }
                 car.paint -= node.board.lap(car.color, car.paint);
                 if car.paint > 0 {
-                    if node.pocket.len() >= game.capacity {
-                        return false;
-                    }
                     node.pocket.push(car);
                 }
             }
@@ -133,4 +132,59 @@ pub fn careless_win_rate(game: &Game, games: u32) -> u32 {
         })
         .count();
     wins as u32 * 100 / games.max(1)
+}
+
+/// "Her şeye hızlı hızlı dokun" taktiği, gerçek zamanlı oynatılır.
+/// Kazandığı oyunların yüzdesini döner; zorluk testinde sıfıra yakın olmalı.
+pub fn spam_win_rate(make: impl Fn() -> Game, games: u32) -> u32 {
+    use crate::game::Status;
+    let mut rng = crate::generator::Rng::new(777);
+    let mut wins = 0;
+    for g in 0..games {
+        let mut game = make();
+        // İnsan parmağı: saniyede 4 ile 10 dokunuş arası.
+        let interval = 0.1 + 0.15 * (g % 5) as f32 / 4.0;
+        let (mut wait, mut turn) = (0.0, 0usize);
+        for _ in 0..60 * 600 {
+            wait -= 1.0 / 30.0;
+            if wait <= 0.0 {
+                wait = interval;
+                let taps: Vec<Tap> =
+                    (0..COLUMNS).map(Tap::Queue).chain((0..game.pocket.len()).map(Tap::Pocket)).collect();
+                // Çoğunlukla sırayla, arada rastgele.
+                turn += if rng.below(4) == 0 { rng.below(taps.len()) } else { 1 };
+                for k in 0..taps.len() {
+                    if game.tap(taps[(turn + k) % taps.len()]).is_ok() {
+                        break;
+                    }
+                }
+            }
+            game.update(1.0 / 30.0);
+            if game.status != Status::Playing {
+                break;
+            }
+        }
+        wins += (game.status == Status::Won) as u32;
+    }
+    wins * 100 / games.max(1)
+}
+#[cfg(test)]
+mod spam_olcum {
+    #[test]
+    #[ignore]
+    fn spam_olc() {
+        use crate::levels::{build, COUNT};
+        let spam: Vec<u32> = (0..COUNT).map(|i| super::spam_win_rate(|| build(i), 100)).collect();
+        let careless: Vec<u32> = (0..COUNT).map(|i| super::careless_win_rate(&build(i), 400)).collect();
+        println!("spam: {spam:?}\ncareless: {careless:?}");
+    }
+
+    /// Kardeş testi: hızlı hızlı dokunarak orta ve ileri bölümler geçilememeli.
+    #[test]
+    fn rapid_tapping_does_not_beat_the_levels() {
+        use crate::levels::{build, COUNT};
+        let rates: Vec<u32> = (4..COUNT).map(|i| super::spam_win_rate(|| build(i), 20)).collect();
+        assert!(rates.iter().all(|&r| r <= 35), "{rates:?}");
+        assert!(rates.iter().sum::<u32>() / rates.len() as u32 <= 15, "{rates:?}");
+    }
 }
