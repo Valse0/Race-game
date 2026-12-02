@@ -1,4 +1,4 @@
-//! Renk Turu oyun kuralları, bölümleri ve ilerleme kaydı.
+//! Tint Town oyun kuralları, bölümleri ve ilerleme kaydı.
 pub mod game;
 pub mod generator;
 pub mod levels;

@@ -16,13 +16,13 @@ jobs:
       - run: cargo build --release --target wasm32-unknown-unknown
       - run: |
           mkdir dist
-          cp web/index.html web/renk.js target/wasm32-unknown-unknown/release/race-game.wasm dist/
+          cp web/index.html web/renk.js web/gizlilik.html target/wasm32-unknown-unknown/release/race-game.wasm dist/
           curl -fsSL https://not-fl3.github.io/miniquad-samples/mq_js_bundle.js -o dist/mq_js_bundle.js
           # Telefon tarayıcısı eski sürümü önbellekten açmasın.
           sed -i "s/__SURUM__/${GITHUB_SHA::7}/g" dist/index.html
       - uses: actions/upload-artifact@v4
         with:
-          name: renk-turu-web
+          name: tint-town-web
           path: dist
       # GitHub Pages için (iPhone ve bilgisayarda tarayıcıdan oynamak).
       - name: Web sürümünü gh-pages dalına gönder
@@ -64,7 +64,7 @@ jobs:
           "$BT/aapt" dump xmltree "$APK" AndroidManifest.xml
       - uses: actions/upload-artifact@v4
         with:
-          name: renk-turu-apk
+          name: tint-town-apk
           path: target/android-artifacts/release/apk/*.apk
       # Zip'siz, telefondan doğrudan indirilebilen test sürümü.
       - name: Test sürümünü yayınla
@@ -72,7 +72,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp target/android-artifacts/release/apk/race-game.apk renk-turu.apk
+          cp target/android-artifacts/release/apk/race-game.apk tint-town.apk
           gh release view test >/dev/null 2>&1 || gh release create test --prerelease --notes "En son test APK'sı."
-          gh release edit test --title "Renk Turu test sürümü"
-          gh release upload test renk-turu.apk --clobber
+          gh release edit test --title "Tint Town test sürümü"
+          gh release upload test tint-town.apk --clobber

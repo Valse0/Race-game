@@ -7,6 +7,24 @@ use crate::ui::{area, draw_icon, Icon, Ui};
 
 const SECONDS: f32 = 5.0;
 
+/// Reklamın geldiği yer. Gerçek bir SDK bağlanınca buraya yeni bir kol eklenir;
+/// ödül akışı (`Outcome`) aynı kalır. Adımlar için docs/YAYIN.md.
+#[allow(dead_code)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Provider {
+    Test,
+}
+#[allow(dead_code)]
+pub const PROVIDER: Provider = Provider::Test;
+
+/// Google'ın herkese açık örnek kimlikleri: hesap uygunluğu gerektirmez, gelir getirmez.
+/// Gerçek kimlikler yalnızca yayın derlemesine konur, depoya yazılmaz.
+#[allow(dead_code)]
+pub mod admob_test {
+    pub const APP_ID: &str = "ca-app-pub-3940256099942544~3347511713";
+    pub const REWARDED_UNIT: &str = "ca-app-pub-3940256099942544/5224354917";
+}
+
 /// Reklamın ödülü neye gidecek?
 #[derive(Clone, Copy)]
 pub enum Purpose {

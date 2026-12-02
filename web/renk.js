@@ -1,4 +1,4 @@
-// Renk Turu web eklentisi: tarayıcıda üretilen sesler, kayıt, tarih, sayfa rengi.
+// Tint Town web eklentisi: tarayıcıda üretilen sesler, kayıt, tarih, sayfa rengi.
 (function () {
   "use strict";
   var KEY = "renk-turu";
@@ -183,6 +183,54 @@
     document.body.appendChild(box);
   }
 
+  // Destek kartı: bağlantılar gerçek <a> dokunuşuyla açılır (iOS engellemesin diye).
+  function showSupport() {
+    var old = document.getElementById("renk-support");
+    if (old) old.remove();
+    var opened = Date.now();
+    var dark = document.documentElement.dataset.dark === "1";
+    var box = document.createElement("div");
+    box.id = "renk-support";
+    box.style.cssText = "position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;" +
+      "background:rgba(20,18,40,.7);font-family:-apple-system,system-ui,sans-serif";
+    var card = document.createElement("div");
+    card.style.cssText = "width:min(88vw,380px);border-radius:28px;padding:24px 22px 18px;display:flex;" +
+      "flex-direction:column;gap:12px;text-align:center;background:" + (dark ? "#1e1b3a" : "#f8f7fd") +
+      ";color:" + (dark ? "#f2f0ff" : "#2f2a55");
+    var heart = document.createElement("div");
+    heart.textContent = "\u2665";
+    heart.style.cssText = "font-size:44px;line-height:1;color:#f2709c";
+    var title = document.createElement("div");
+    title.textContent = "Tek ki\u015fi yapt\u0131";
+    title.style.cssText = "font-size:22px;font-weight:700";
+    var text = document.createElement("div");
+    text.textContent = "Tint Town\u2019\u0131 tek ba\u015f\u0131ma, severek yapt\u0131m. Be\u011fendiysen destek olabilir ya da fikrini s\u00f6yleyebilirsin.";
+    text.style.cssText = "font-size:15px;line-height:1.45;opacity:.75";
+    card.appendChild(heart);
+    card.appendChild(title);
+    card.appendChild(text);
+    function link(label, href, primary) {
+      var a = document.createElement("a");
+      a.textContent = label;
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.style.cssText = "display:block;font-size:16px;font-weight:600;padding:14px;border-radius:999px;" +
+        "text-decoration:none;" + (primary ? "background:#f2709c;color:#fff" :
+        "background:" + (dark ? "#2d2a52" : "#e9e6f7") + ";color:inherit");
+      card.appendChild(a);
+    }
+    link("Ko-fi\u2019de destek ol", "https://ko-fi.com/hepyek", true);
+    link("Anketi doldur", "https://tally.so/r/aO9QkW", false);
+    var close = document.createElement("button");
+    close.textContent = "Kapat";
+    close.style.cssText = "font-size:15px;padding:10px;border:0;background:none;color:inherit;opacity:.7";
+    close.onclick = function () { if (Date.now() - opened > 400) box.remove(); };
+    card.appendChild(close);
+    box.appendChild(card);
+    document.body.appendChild(box);
+  }
+
   // Sıra src/platform.rs içindeki Sfx ile aynıdır.
   var EFFECTS = [
     function () { tone(660, 0, 0.07, 0.16, "sine", 500); },
@@ -259,10 +307,12 @@
       for (var i = 0; i < 6; i++) PACKS[id](NOTES[TUNE[i]], i * 0.14);
     };
     env.renk_engine = setEngine;
+    env.renk_support = function () { showSupport(); };
     env.renk_report = function (ptr, len) {
       showReport(new TextDecoder().decode(new Uint8Array(wasm_memory.buffer, ptr, len)));
     };
     env.renk_theme = function (dark) {
+      document.documentElement.dataset.dark = dark ? "1" : "0";
       var color = dark ? "#15132B" : "#F3F2F9";
       document.documentElement.style.background = color;
       document.body.style.background = color;

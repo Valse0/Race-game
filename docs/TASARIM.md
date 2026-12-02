@@ -1,4 +1,4 @@
-# Renk Turu: tasarım ve plan (v3)
+# Tint Town: tasarım ve plan (v3)
 
 Rengi solmuş bir İstanbul'un çevresinde dönen arabalar binaları yeniden boyar.
 Her bölümün sonunda şehirde bir resim belirir ve kartpostal olarak albüme girer.
@@ -31,18 +31,20 @@ Hızlı dokunan bir botla (`solver::spam_win_rate`) ölçüm, kazanma oranı (%)
 | v2 | 100 | 100 | 100 | 93 | 98 | 90 | 90 | 46 | 65 | 62 | 93 | 47 | 77 | 20 | 30 |
 | v3 | 100 | 100 | 45 | 20 | 13 | 14 | 6 | 2 | 6 | 13 | 6 | 1 | 4 | 0 | 3 |
 
-16-24. bölümler: 0-7. İlk iki bölüm bilerek serbesttir (öğrenme).
+16-50. bölümler: 0-7. İlk iki bölüm bilerek serbesttir (öğrenme).
 `rapid_tapping_does_not_beat_the_levels` testi bu sınırı korur.
 
 ## Bölümler
 
-24 bölüm: 8×8'den 20×20'ye. Bölüm haritası ve albüm iki sayfadır.
+50 bölüm: 8×8'den 22×22'ye. Bölüm haritası ve albüm dört sayfadır (sayfa başına 15).
+Her bölümün sırası `sira_ara` testiyle hesaplanır; zorluk eğrisi `TARGET` dizisindedir.
+Bölüm 25-50 aynı dengeyle yeni resimler getirir (Kız Kulesi, tramvay, uçurtma, ördek...).
 
 ## Oyun modları
 
 | Mod | Ne oynanır | Fark | Ödül (damla) |
 |-----|-----------|------|--------------|
-| Yolculuk | 24 İstanbul bölümü, sırayla açılır | Temel kurallar | ilk geçiş 50 + yıldız × 10; tekrar 10 + yıldız × 5 |
+| Yolculuk | 50 İstanbul bölümü, sırayla açılır | Temel kurallar | ilk geçiş 50 + yıldız × 10; tekrar 10 + yıldız × 5 |
 | Günün Çinisi | Her gün yeni, simetrik 14×14 çini, 5 renk | Herkese aynı, günde bir ödül | 80 + seri × 10 (en çok +70) |
 | Trafik Saati | Peş peşe 10×10 çiniler, süreye karşı | 80 sn; her çini +24 sn; arabalar hızlı | her çini 12 |
 | Sakin | Açtığın bölümler | Kaybetmek yok: araba sıraya döner | yok |
@@ -130,3 +132,13 @@ Zorluk tablosu için: `cargo test --release --lib -- --ignored --nocapture spam_
 - [ ] Android'de ses
 - [ ] Daha çok kartpostal paketi (Kapadokya, İzmir...)
 - [ ] Başarımlar ve paylaşılabilir günlük sonuç
+
+## Destek kartı (kalp)
+
+Ana ekranda sol üstteki kalp, "Tek kişi yaptı" kartını açar: Ko-fi'de destek ol ve anketi doldur.
+Web'de kart sayfa üzerinde gerçek bağlantılarla açılır (iOS bağlantıyı yalnızca gerçek dokunuşla açar);
+Android'de Intent ile tarayıcı açılır. Ankette ödül yoktur, oyunu etkilemez.
+
+## Yayın
+
+Reklam ve mağaza adımları: [YAYIN.md](YAYIN.md).

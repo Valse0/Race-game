@@ -83,9 +83,12 @@ pub fn home(ui: &mut Ui, save: &mut Save, demo: &Demo) -> Option<Nav> {
         save.sound = !save.sound;
         save.music = save.sound;
     }
+    if ui.icon_button(vec2(154.0, 46.0), Icon::Heart) {
+        nav = Some(Nav::Support);
+    }
     ui.drops(vec2(418.0, 46.0), save.drops);
 
-    ui.canvas.spaced_center("RENK TURU", vec2(240.0, 114.0), 42.0, 7.0, ink, Weight::Light);
+    ui.canvas.spaced_center("TINT TOWN", vec2(240.0, 114.0), 42.0, 7.0, ink, Weight::Light);
     ui.canvas.text("İstanbul'u yeniden boya", vec2(240.0, 142.0), 16.0, soft, Weight::Light);
 
     ui.canvas.with_view(BOARD_CENTER, vec2(240.0, 296.0), DEMO_SCALE, || {
@@ -221,7 +224,7 @@ pub fn map(ui: &mut Ui, save: &Save, zen: bool, page: &mut usize) -> Option<Nav>
     let about = if zen {
         "Kaybetmek yok. Sadece boya.".to_owned()
     } else {
-        format!("{COUNT} semt, her biri bir kartpostal")
+        format!("{COUNT} durak, her biri bir kartpostal")
     };
     ui.canvas.text(&about, vec2(240.0, 96.0), 15.0, soft, Weight::Light);
     pager(ui, page);
@@ -585,4 +588,27 @@ pub fn settings(ui: &mut Ui, save: &mut Save, confirm: &mut bool, note: &mut &'s
     let footer = if note.is_empty() { "iPhone'da ses gelmiyorsa sessiz modu kapat." } else { *note };
     ui.canvas.text(footer, vec2(240.0, 818.0), 14.0, soft, Weight::Light);
     nav
+}
+
+pub const KOFI: &str = "https://ko-fi.com/hepyek";
+pub const SURVEY: &str = "https://tally.so/r/aO9QkW";
+
+/// Destek kartı (web dışında). `true`: kapatıldı.
+pub fn support_card(ui: &mut Ui) -> bool {
+    ui.canvas.round_rect(vec2(240.0, 430.0), vec2(1600.0, 2200.0), 1.0, Color::new(0.06, 0.05, 0.13, 0.82));
+    let card = if ui.theme.dark { hex(0x1E1B3A) } else { hex(0xF8F7FD) };
+    ui.canvas.round_rect(vec2(240.0, 430.0), vec2(420.0, 440.0), 30.0, card);
+    let (ink, soft) = (ui.theme.ink, ui.theme.soft);
+    draw_icon(ui.canvas, Icon::Heart, vec2(240.0, 252.0), 2.2, hex(0xF2709C));
+    ui.canvas.text("Tek kişi yaptı", vec2(240.0, 308.0), 24.0, ink, Weight::Bold);
+    ui.canvas.text("Tint Town'ı tek başıma, severek yaptım.", vec2(240.0, 340.0), 15.0, soft, Weight::Light);
+    ui.canvas.text("Beğendiysen destek olabilir ya da", vec2(240.0, 362.0), 15.0, soft, Weight::Light);
+    ui.canvas.text("fikrini söyleyebilirsin.", vec2(240.0, 384.0), 15.0, soft, Weight::Light);
+    if ui.button(area(240.0, 436.0, 300.0, 52.0), "KO-FI'DE DESTEK OL", true) {
+        platform::open_url(KOFI);
+    }
+    if ui.button(area(240.0, 500.0, 300.0, 52.0), "ANKETİ DOLDUR", false) {
+        platform::open_url(SURVEY);
+    }
+    ui.button(area(240.0, 560.0, 140.0, 40.0), "KAPAT", false)
 }

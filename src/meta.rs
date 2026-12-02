@@ -314,7 +314,7 @@ impl Save {
     /// Kopyalanıp gönderilebilen oyun testi özeti.
     pub fn report(&self) -> String {
         let mut lines = vec![
-            "Renk Turu v3 test raporu".to_owned(),
+            "Tint Town v3 test raporu".to_owned(),
             format!("damla {} · izlenen test reklamı {}", self.drops, self.ads_watched),
             format!(
                 "ürün ilgisi: başlangıç {} · kavanoz {} · reklamsız {}",

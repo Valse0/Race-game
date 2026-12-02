@@ -34,6 +34,7 @@ mod imp {
         fn renk_preview(pack: u32);
         fn renk_engine(cars: u32);
         fn renk_report(ptr: *const u8, len: u32);
+        fn renk_support();
     }
 
     /// `web/renk.js` eklentisinin sürüm denetimi.
@@ -82,6 +83,13 @@ mod imp {
         unsafe { renk_report(text.as_ptr(), text.len() as u32) }
         ""
     }
+    /// Destek kartını sayfa üzerinde açar (iOS bağlantıyı yalnızca gerçek
+    /// bir düğme dokunuşuyla açar). `true`: kart web tarafından gösterildi.
+    pub fn support() -> bool {
+        unsafe { renk_support() }
+        true
+    }
+    pub fn open_url(_: &str) {}
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -91,9 +99,9 @@ mod imp {
 
     fn path() -> PathBuf {
         if cfg!(target_os = "android") {
-            PathBuf::from("/data/data/com.valse0.renkturu/files/renk-turu.save")
+            PathBuf::from("/data/data/com.valse0.tinttown/files/tint-town.save")
         } else {
-            PathBuf::from("renk-turu.save")
+            PathBuf::from("tint-town.save")
         }
     }
 
@@ -117,8 +125,80 @@ mod imp {
     pub fn pack(_: usize) {}
     pub fn preview(_: usize) {}
     pub fn engine(_: usize) {}
+    pub fn support() -> bool {
+        false
+    }
+    /// Bağlantıyı sistemin tarayıcısında açar.
+    pub fn open_url(url: &str) {
+        #[cfg(target_os = "android")]
+        android_open(url);
+        #[cfg(not(target_os = "android"))]
+        let _ = url;
+    }
+    #[cfg(target_os = "android")]
+    fn android_open(url: &str) {
+        use macroquad::miniquad::native::android::{attach_jni_env, ACTIVITY};
+        use std::ffi::CString;
+        let (Ok(url), Ok(action)) = (CString::new(url), CString::new("android.intent.action.VIEW")) else {
+            return;
+        };
+        // Her JNI adımı boş dönüş için denetlenir; hata olursa sessizce vazgeçilir.
+        unsafe {
+            let activity = ACTIVITY;
+            if activity.is_null() {
+                return;
+            }
+            let env = attach_jni_env();
+            if env.is_null() {
+                return;
+            }
+            let f = &**env;
+            let (Some(find_class), Some(static_id), Some(method_id), Some(class_of)) =
+                (f.FindClass, f.GetStaticMethodID, f.GetMethodID, f.GetObjectClass)
+            else {
+                return;
+            };
+            let (Some(new_string), Some(call_static), Some(new_object), Some(call_void)) =
+                (f.NewStringUTF, f.CallStaticObjectMethod, f.NewObject, f.CallVoidMethod)
+            else {
+                return;
+            };
+            let (Some(check), Some(clear)) = (f.ExceptionCheck, f.ExceptionClear) else {
+                return;
+            };
+            let uri_class = find_class(env, c"android/net/Uri".as_ptr());
+            let intent_class = find_class(env, c"android/content/Intent".as_ptr());
+            if uri_class.is_null() || intent_class.is_null() {
+                clear(env);
+                return;
+            }
+            let parse = static_id(env, uri_class, c"parse".as_ptr(), c"(Ljava/lang/String;)Landroid/net/Uri;".as_ptr());
+            let init = method_id(env, intent_class, c"<init>".as_ptr(), c"(Ljava/lang/String;Landroid/net/Uri;)V".as_ptr());
+            let start = method_id(env, class_of(env, activity), c"startActivity".as_ptr(), c"(Landroid/content/Intent;)V".as_ptr());
+            if parse.is_null() || init.is_null() || start.is_null() {
+                clear(env);
+                return;
+            }
+            let jurl = new_string(env, url.as_ptr());
+            let jaction = new_string(env, action.as_ptr());
+            let uri = call_static(env, uri_class, parse, jurl);
+            if uri.is_null() || check(env) != 0 {
+                clear(env);
+                return;
+            }
+            let intent = new_object(env, intent_class, init, jaction, uri);
+            if intent.is_null() || check(env) != 0 {
+                clear(env);
+                return;
+            }
+            call_void(env, activity, start, intent);
+            if check(env) != 0 {
+                clear(env);
+            }
+        }
+    }
     pub fn report(text: &str) -> &'static str {
-        let file = path().with_file_name("renk-turu-rapor.txt");
+        let file = path().with_file_name("tint-town-rapor.txt");
         match std::fs::write(file, text) {
             Ok(()) => "Rapor dosyaya yazıldı.",
             Err(_) => "Rapor yazılamadı.",

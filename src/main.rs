@@ -1,4 +1,4 @@
-//! Renk Turu: uygulama döngüsü ve ekranlar arası geçiş.
+//! Tint Town: uygulama döngüsü ve ekranlar arası geçiş.
 mod ads;
 mod draw;
 mod platform;
@@ -26,6 +26,8 @@ pub enum Nav {
     Album(Option<usize>),
     Shop(usize),
     Settings,
+    /// Kalp: destek kartı.
+    Support,
     Start(Mode),
     /// Ekranı değiştirmeden test reklamı açar.
     Ad(Purpose),
@@ -42,7 +44,7 @@ enum Screen {
 
 fn window() -> Conf {
     Conf {
-        window_title: "Renk Turu".to_owned(),
+        window_title: "Tint Town".to_owned(),
         window_width: WIDTH as i32,
         window_height: HEIGHT as i32,
         high_dpi: true,
@@ -63,6 +65,7 @@ async fn main() {
     // Harita ve albümün açık sayfası.
     let mut page = 0;
     let mut ad: Option<Ad> = None;
+    let mut support = false;
 
     loop {
         if stored.as_ref() != Some(&save) {
@@ -94,7 +97,7 @@ async fn main() {
         };
         scene::draw_background(&canvas, &ui.theme, now, warmth);
         // Reklam açıkken alttaki ekran dokunuş almaz.
-        let held_back = if ad.is_some() { (ui.tap.take(), ui.held.take()) } else { (None, None) };
+        let held_back = if ad.is_some() || support { (ui.tap.take(), ui.held.take()) } else { (None, None) };
 
         let nav = match &mut screen {
             Screen::Home => {
@@ -128,7 +131,15 @@ async fn main() {
         } else if let Some(Nav::Ad(purpose)) = nav {
             opened = Some(Ad::new(purpose, now));
         }
-        let nav = nav.filter(|n| !matches!(n, Nav::Ad(_)) && ad.is_none() && opened.is_none());
+        if support {
+            (ui.tap, ui.held) = held_back;
+            if screens::support_card(&mut ui) {
+                support = false;
+            }
+        } else if matches!(nav, Some(Nav::Support)) && ad.is_none() {
+            support = !platform::support();
+        }
+        let nav = nav.filter(|n| !matches!(n, Nav::Ad(_) | Nav::Support) && ad.is_none() && opened.is_none() && !support);
         ad = ad.or(opened);
 
         platform::engine(match &screen {
@@ -155,7 +166,7 @@ async fn main() {
                 }
                 Nav::Shop(tab) => Screen::Shop { tab, toast: Toast::default() },
                 Nav::Settings => Screen::Settings { confirm: false, note: "" },
-                Nav::Ad(_) => screen,
+                Nav::Ad(_) | Nav::Support => screen,
                 Nav::Start(mode) => Screen::Play(Box::new(Play::new(mode, now))),
             };
         }

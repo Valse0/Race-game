@@ -1,4 +1,4 @@
-//! Renk Turu kuralları. Çizimden bağımsızdır, bu yüzden test edilebilir.
+//! Tint Town kuralları. Çizimden bağımsızdır, bu yüzden test edilebilir.
 use std::collections::VecDeque;
 
 pub const POCKET_SIZE: usize = 5;

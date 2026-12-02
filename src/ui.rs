@@ -40,6 +40,7 @@ pub enum Icon {
     Calendar,
     Clock,
     Leaf,
+    Heart,
 }
 
 pub struct Ui<'a> {
@@ -208,6 +209,11 @@ pub fn draw_icon(canvas: &Canvas, icon: Icon, at: Vec2, k: f32, color: Color) {
                 let d = Vec2::from_angle(i as f32 / 8.0 * TAU) * k;
                 canvas.line(at + d * 7.0, at + d * 11.0, 3.4 * k, color);
             }
+        }
+        Icon::Heart => {
+            dot(p(-4.4, -3.0), 5.4);
+            dot(p(4.4, -3.0), 5.4);
+            canvas.fill(&[p(-9.4, -1.2), p(9.4, -1.2), p(0.0, 10.0)], color);
         }
         Icon::Check => {
             line(p(-7.0, 0.0), p(-2.0, 5.0));
