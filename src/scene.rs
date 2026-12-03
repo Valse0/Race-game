@@ -299,12 +299,12 @@ pub fn draw_car(canvas: &Canvas, skin: usize, at: Vec2, angle: f32, car: Car, sc
     let turn = Vec2::from_angle(angle);
     let local = |x: f32, y: f32| at + turn.rotate(vec2(x, y) * scale);
     let line = |a: Vec2, b: Vec2, width: f32, color: Color| canvas.line(a, b, width * scale, fade(color, alpha));
-    let skin = skin.min(4);
+    let skin = skin.min(7);
     let length = if skin == 3 { 37.0 } else { 33.0 };
-    let radius = [7.0, 7.0, 8.0, 5.0, 11.0][skin];
+    let radius = [7.0, 7.0, 8.0, 5.0, 11.0, 10.0, 8.0, 9.0][skin];
     let body = round_points(at, vec2(length, 23.0) * scale, radius * scale, angle);
     canvas.shadow(&body, sun * 26.0 * scale, 0.24 * alpha);
-    let tone = hex([0xFAF9FF, 0xFFD13F, 0x302C48, 0xF6E9CF, 0xCBEAF6][skin]);
+    let tone = hex([0xFAF9FF, 0xFFD13F, 0x302C48, 0xF6E9CF, 0xCBEAF6, 0xFFE3EF, 0xFFFFFF, 0xF4C94A][skin]);
     canvas.gradient(&body, |p| fade(mix(mix(tone, WHITE, 0.35), tone, (p.y - at.y) / (23.0 * scale) + 0.6), alpha));
     match skin {
         // Taksi: iki yanda dama.
@@ -336,6 +336,30 @@ pub fn draw_car(canvas: &Canvas, skin: usize, at: Vec2, angle: f32, car: Car, sc
                 line(local(-13.0, y), local(13.0, y), 2.0, hex(0xF7C443));
             }
             line(local(14.8, -6.0), local(14.8, 6.0), 2.0, hex(0x9460C8));
+        }
+        // Çiçekli: yanlarda pembe ve sarı çiçekler.
+        5 => {
+            for (i, x) in [-12.0, -4.0, 4.0, 12.0].into_iter().enumerate() {
+                let y = if i % 2 == 0 { 9.4 } else { -9.4 };
+                let c = if i % 2 == 0 { hex(0xF2709C) } else { hex(0xF7C443) };
+                canvas.circle(local(x, y), 2.7 * scale, fade(c, alpha));
+                canvas.circle(local(x, y), 1.1 * scale, fade(WHITE, alpha));
+            }
+        }
+        // Gökkuşağı: kaporta boyunca renk şeritleri.
+        6 => {
+            for (i, c) in [0u8, 5, 1, 3, 2].into_iter().enumerate() {
+                let y = -10.0 + i as f32 * 5.0;
+                line(local(-15.0, y), local(15.0, y), 2.6, paint(c));
+            }
+        }
+        // Altın: koyu altın çerçeve ve parlama.
+        7 => {
+            for y in [-10.4, 10.4] {
+                line(local(-14.0, y), local(14.0, y), 1.8, hex(0xB8862B));
+            }
+            line(local(-12.0, -7.6), local(2.0, -7.6), 1.4, fade(WHITE, 0.8));
+            canvas.circle(local(15.4, 0.0), 2.0 * scale, fade(WHITE, alpha));
         }
         _ => {}
     }

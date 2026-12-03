@@ -5,6 +5,7 @@ mod platform;
 mod play;
 mod scene;
 mod screens;
+mod shop;
 mod theme;
 mod ui;
 
@@ -37,7 +38,7 @@ enum Screen {
     Home,
     Map { zen: bool },
     Album { open: Option<usize> },
-    Shop { tab: usize, toast: Toast },
+    Shop { scroll: shop::Scroll, toast: Toast },
     Settings { confirm: bool, note: &'static str },
     Play(Box<Play>),
 }
@@ -106,7 +107,7 @@ async fn main() {
             }
             Screen::Map { zen } => screens::map(&mut ui, &save, *zen, &mut page),
             Screen::Album { open } => screens::album(&mut ui, &save, *open, &mut page),
-            Screen::Shop { tab, toast } => screens::shop(&mut ui, &mut save, *tab, toast),
+            Screen::Shop { scroll, toast } => shop::shop(&mut ui, &mut save, scroll, toast),
             Screen::Settings { confirm, note } => screens::settings(&mut ui, &mut save, confirm, note),
             Screen::Play(play) => play.frame(&mut ui, &mut save, dt),
         };
@@ -164,7 +165,7 @@ async fn main() {
                     }
                     Screen::Album { open }
                 }
-                Nav::Shop(tab) => Screen::Shop { tab, toast: Toast::default() },
+                Nav::Shop(tab) => Screen::Shop { scroll: shop::Scroll::new(tab), toast: Toast::default() },
                 Nav::Settings => Screen::Settings { confirm: false, note: "" },
                 Nav::Ad(_) | Nav::Support => screen,
                 Nav::Start(mode) => Screen::Play(Box::new(Play::new(mode, now))),

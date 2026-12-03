@@ -91,6 +91,18 @@ impl Canvas {
         self.view.set(before);
     }
 
+    /// Çizimi sanal bir dikdörtgenle sınırlar (kaydırmalı listeler için).
+    pub fn clip(&self, top_left: Vec2, size: Vec2) {
+        let from = self.origin + top_left * self.scale;
+        let k = screen_dpi_scale();
+        let (x, y, w, h) = (from.x * k, from.y * k, size.x * self.scale * k, size.y * self.scale * k);
+        unsafe { get_internal_gl().quad_gl.scissor(Some((x as i32, y as i32, w.ceil() as i32, h.ceil() as i32))) };
+    }
+
+    pub fn unclip(&self) {
+        unsafe { get_internal_gl().quad_gl.scissor(None) };
+    }
+
     fn screen(&self, p: Vec2) -> Vec2 {
         let (offset, k) = self.view.get();
         self.origin + (offset + p * k) * self.scale

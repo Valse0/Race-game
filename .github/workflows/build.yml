@@ -56,6 +56,8 @@ jobs:
       # Java kısmı ve AdMob android/ klasöründeki Gradle projesiyle paketlenir.
       - name: Rust kitaplıklarını Gradle projesine al
         run: |
+          # Docker dosyaları kök kullanıcıyla bırakıyor; Gradle eylemi çalışma alanını tarar.
+          sudo chown -R "$(id -u):$(id -g)" target
           APK=target/android-artifacts/release/apk/race-game.apk
           mkdir -p /tmp/libs && unzip -o "$APK" 'lib/*' -d /tmp/libs
           for abi in arm64-v8a armeabi-v7a; do

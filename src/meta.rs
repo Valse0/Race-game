@@ -33,7 +33,7 @@ const SET_GIFT: u32 = 150;
 /// Ödüllü reklam başına damla ve günlük sınır.
 pub const AD_DROPS: u32 = 40;
 pub const AD_CAP: u32 = 5;
-pub const DAILY_GIFT: u32 = 30;
+pub const DAILY_GIFT: u32 = 40;
 
 /// Satışa açılmamış ürünler: ad, açıklama, düşünülen fiyat.
 /// Gerçek ödeme yoktur; yalnızca ilgi sayılır.
@@ -48,20 +48,29 @@ pub struct Item {
     pub price: u32,
 }
 
-pub const CARS: [Item; 5] = [
+pub const CARS: [Item; 8] = [
     Item { name: "Klasik", price: 0 },
     Item { name: "Taksi", price: 150 },
     Item { name: "Spor", price: 250 },
     Item { name: "Tramvay", price: 400 },
     Item { name: "Dolmuş", price: 600 },
+    Item { name: "Çiçekli", price: 750 },
+    Item { name: "Gökkuşağı", price: 950 },
+    Item { name: "Altın", price: 1500 },
 ];
 
-pub const ROADS: [Item; 4] = [
+pub const ROADS: [Item; 7] = [
     Item { name: "Pastel", price: 0 },
     Item { name: "Gün Batımı", price: 200 },
     Item { name: "Nane", price: 300 },
     Item { name: "Okyanus", price: 400 },
+    Item { name: "Lavanta", price: 450 },
+    Item { name: "Şeker", price: 550 },
+    Item { name: "Neon", price: 700 },
 ];
+
+/// Joker paketleri: her jokerden kaç tane, fiyat. Tek tek almaktan ucuzdur.
+pub const BUNDLES: [(u32, u32); 2] = [(1, 200), (3, 520)];
 
 pub const SOUNDS: [Item; 4] = [
     Item { name: "Kalimba", price: 0 },
@@ -228,6 +237,18 @@ impl Save {
         let bought = self.spend(joker.price());
         if bought {
             self.jokers[joker as usize] += 1;
+        }
+        bought
+    }
+
+    /// Paket: her jokerden `BUNDLES[i].0` tane. Para yetmezse `false`.
+    pub fn buy_bundle(&mut self, index: usize) -> bool {
+        let (each, price) = BUNDLES[index];
+        let bought = self.spend(price);
+        if bought {
+            for count in self.jokers.iter_mut() {
+                *count += each;
+            }
         }
         bought
     }
@@ -445,6 +466,19 @@ mod tests {
         assert_eq!(save.streak(102), 2);
         assert_eq!(save.streak(103), 0);
         assert_eq!(save.record_daily(105), 80);
+    }
+
+    #[test]
+    fn bundles_are_cheaper_than_single_jokers() {
+        let single: u32 = Joker::ALL.iter().map(|j| j.price()).sum();
+        for (each, price) in BUNDLES {
+            assert!(price < single * each, "paket tek tek almaktan ucuz olmalı");
+        }
+        let mut save = Save::default();
+        save.drops = BUNDLES[0].1;
+        assert!(save.buy_bundle(0));
+        assert_eq!(save.jokers, [1, 1, 1]);
+        assert!(!save.buy_bundle(0), "para bitti");
     }
 
     #[test]

@@ -22,11 +22,14 @@ pub fn number_color(color: u8) -> Color {
 pub const GOLD: Color = Color::new(0.97, 0.77, 0.26, 1.0);
 pub const ROSE: Color = Color::new(0.95, 0.33, 0.50, 1.0);
 
-const ROADS: [[u32; 3]; 4] = [
+const ROADS: [[u32; 3]; 7] = [
     [0xF4A6BF, 0xBFA3D9, 0x8C9FDF],
     [0xFFC49B, 0xF59AA8, 0xA98BD3],
     [0xA8E6C4, 0x86D0D2, 0x8FB0E4],
     [0x93D8EE, 0x7AA6E8, 0x9189D8],
+    [0xD9C2F0, 0xB9A0E6, 0x9C8CE0],
+    [0xFFB3D1, 0xFFD6A5, 0xF7E88F],
+    [0x7DE8F2, 0xA98BFF, 0xFF7FB0],
 ];
 
 #[derive(Clone, Copy)]
