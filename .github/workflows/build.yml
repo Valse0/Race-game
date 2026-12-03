@@ -1,7 +1,7 @@
 name: build
 on:
   push:
-    branches: [main]
+    branches: [main, android-gradle]
   workflow_dispatch:
 
 jobs:
@@ -52,27 +52,70 @@ jobs:
           && rustup default stable
           && rustup target add aarch64-linux-android armv7-linux-androideabi
           && cargo quad-apk build --release"
+      # Reklam SDK'sı Gradle ister: Rust kitaplığı yukarıdaki derlemeden alınır,
+      # Java kısmı ve AdMob android/ klasöründeki Gradle projesiyle paketlenir.
+      - name: Rust kitaplıklarını Gradle projesine al
+        run: |
+          APK=target/android-artifacts/release/apk/race-game.apk
+          mkdir -p /tmp/libs && unzip -o "$APK" 'lib/*' -d /tmp/libs
+          for abi in arm64-v8a armeabi-v7a; do
+            mkdir -p android/app/src/main/jniLibs/$abi
+            cp /tmp/libs/lib/$abi/librace-game.so android/app/src/main/jniLibs/$abi/
+          done
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Yayın anahtarı (varsa)
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/tinttown.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/tinttown.jks" >> "$GITHUB_ENV"
+            echo "ANAHTAR=var" >> "$GITHUB_ENV"
+          else
+            echo "ANAHTAR=yok (hata ayıklama anahtarıyla imzalanacak)" >> "$GITHUB_ENV"
+          fi
+      - name: Gradle ile APK üret
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        working-directory: android
+        run: |
+          echo "Yayın anahtarı: $ANAHTAR"
+          gradle --no-daemon assembleDebug assembleRelease
       - name: APK'yı denetle
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          APK=$(ls target/android-artifacts/release/apk/*.apk | head -1)
-          ls -l target/android-artifacts/release/apk/
-          "$BT/apksigner" verify --verbose --print-certs "$APK" || echo "IMZA-GECERSIZ"
-          "$BT/aapt" dump badging "$APK" | head -20
-          "$BT/zipalign" -c -v 4 "$APK" | tail -3 || echo "HIZALAMA-HATALI"
-          unzip -v "$APK"
-          "$BT/aapt" dump xmltree "$APK" AndroidManifest.xml
+          for APK in android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/release/app-release.apk; do
+            echo "== $APK"
+            ls -l "$APK"
+            "$BT/apksigner" verify --verbose --print-certs "$APK" | head -8 || echo "IMZA-GECERSIZ"
+            "$BT/aapt" dump badging "$APK" | head -12
+            "$BT/zipalign" -c -v 4 "$APK" | tail -2 || echo "HIZALAMA-HATALI"
+            unzip -l "$APK" | grep -E "lib/|classes|\.dex" | head -12
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: tint-town-apk
-          path: target/android-artifacts/release/apk/*.apk
-      # Zip'siz, telefondan doğrudan indirilebilen test sürümü.
-      - name: Test sürümünü yayınla
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/release/app-release.apk
+      # Test sürümü: test reklamlı (hata ayıklama) APK. Mağaza sürümü: gerçek reklam kimlikleri.
+      - name: Sürümleri yayınla
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp target/android-artifacts/release/apk/race-game.apk tint-town.apk
-          gh release view test >/dev/null 2>&1 || gh release create test --prerelease --notes "En son test APK'sı."
+          cp android/app/build/outputs/apk/debug/app-debug.apk tint-town.apk
+          cp android/app/build/outputs/apk/release/app-release.apk tint-town-release.apk
+          gh release view test >/dev/null 2>&1 || gh release create test --prerelease --notes "En son test APK'sı (test reklamları)."
           gh release edit test --title "Tint Town test sürümü"
           gh release upload test tint-town.apk --clobber
+          gh release view store >/dev/null 2>&1 || gh release create store --prerelease --notes "Mağaza APK'sı (gerçek reklam kimlikleri)."
+          gh release edit store --title "Tint Town mağaza sürümü"
+          gh release upload store tint-town-release.apk --clobber

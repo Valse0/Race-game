@@ -3,6 +3,7 @@
 use macroquad::prelude::*;
 
 use crate::draw::{fade, hex, Weight};
+use crate::platform;
 use crate::ui::{area, draw_icon, Icon, Ui};
 
 const SECONDS: f32 = 5.0;
@@ -41,17 +42,86 @@ pub enum Outcome {
     Skipped,
 }
 
+impl Purpose {
+    /// Java tarafındaki reklam birimi anahtarı (`AdBridge.unitFor`).
+    fn key(self) -> &'static str {
+        match self {
+            Purpose::Shop => "shop",
+            Purpose::Double => "double",
+            Purpose::Revive => "revive",
+        }
+    }
+}
+
 pub struct Ad {
     pub purpose: Purpose,
     started: f32,
+    /// Android'de gerçek reklam; diğer yerlerde test reklamı.
+    real: bool,
 }
 
 impl Ad {
     pub fn new(purpose: Purpose, now: f32) -> Self {
-        Ad { purpose, started: now }
+        let real = cfg!(target_os = "android");
+        if real {
+            platform::ad_request(purpose.key());
+        }
+        Ad { purpose, started: now, real }
     }
 
     pub fn frame(&self, ui: &mut Ui) -> Option<Outcome> {
+        if self.real {
+            return self.real_frame(ui);
+        }
+        self.test_frame(ui)
+    }
+
+    /// Gerçek reklam Java tarafında tam ekran açılır; burada yalnızca bekleme ve sonuç var.
+    fn real_frame(&self, ui: &mut Ui) -> Option<Outcome> {
+        let waited = ui.now - self.started;
+        let mut status = platform::ad_status();
+        if status == 1 && waited > 25.0 {
+            platform::ad_cancel();
+            status = 5;
+        }
+        // İstek ilk karede henüz kaydolmamış olabilir.
+        if status == 0 && waited < 1.0 {
+            status = 1;
+        }
+        match status {
+            3 => return Some(Outcome::Watched),
+            4 | 0 => return Some(Outcome::Skipped),
+            _ => {}
+        }
+        ui.canvas.round_rect(vec2(240.0, 430.0), vec2(1600.0, 2200.0), 1.0, Color::new(0.06, 0.05, 0.13, 0.82));
+        if status == 2 {
+            return None;
+        }
+        let card = if ui.theme.dark { hex(0x1E1B3A) } else { hex(0xF8F7FD) };
+        ui.canvas.round_rect(vec2(240.0, 430.0), vec2(420.0, 280.0), 30.0, card);
+        let (ink, soft) = (ui.theme.ink, ui.theme.soft);
+        if status == 5 {
+            ui.canvas.text("Şu an reklam yok", vec2(240.0, 380.0), 22.0, ink, Weight::Bold);
+            ui.canvas.text("Biraz sonra tekrar dene.", vec2(240.0, 416.0), 15.0, soft, Weight::Light);
+            if ui.button(area(240.0, 484.0, 200.0, 50.0), "TAMAM", true) {
+                return Some(Outcome::Skipped);
+            }
+        } else {
+            ui.canvas.text("Reklam yükleniyor", vec2(240.0, 400.0), 22.0, ink, Weight::Bold);
+            let t = ui.now * 3.0;
+            for i in 0..3 {
+                let up = ((t - i as f32 * 0.5).sin() * 0.5 + 0.5) * 8.0;
+                ui.canvas.circle(vec2(214.0 + i as f32 * 26.0, 442.0 - up), 6.0, hex(0xF2709C));
+            }
+            if ui.button(area(240.0, 500.0, 160.0, 44.0), "VAZGEÇ", false) {
+                platform::ad_cancel();
+                return Some(Outcome::Skipped);
+            }
+        }
+        None
+    }
+
+    fn test_frame(&self, ui: &mut Ui) -> Option<Outcome> {
         let passed = ((ui.now - self.started) / SECONDS).clamp(0.0, 1.0);
         let done = passed >= 1.0;
         ui.canvas.round_rect(vec2(240.0, 430.0), vec2(1600.0, 2200.0), 1.0, Color::new(0.06, 0.05, 0.13, 0.82));

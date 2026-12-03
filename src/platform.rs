@@ -90,6 +90,11 @@ mod imp {
         true
     }
     pub fn open_url(_: &str) {}
+    pub fn ad_request(_: &str) {}
+    pub fn ad_cancel() {}
+    pub fn ad_status() -> i32 {
+        0
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -134,6 +139,113 @@ mod imp {
         android_open(url);
         #[cfg(not(target_os = "android"))]
         let _ = url;
+    }
+    /// Gerçek ödüllü reklam yalnızca Android sürümünde var.
+    pub fn ad_request(key: &str) {
+        #[cfg(target_os = "android")]
+        android_ad_request(key);
+        #[cfg(not(target_os = "android"))]
+        let _ = key;
+    }
+    pub fn ad_cancel() {
+        #[cfg(target_os = "android")]
+        android_ad_cancel();
+    }
+    /// 0 boşta, 1 yükleniyor, 2 gösteriliyor, 3 ödül, 4 ödülsüz kapandı, 5 hata.
+    pub fn ad_status() -> i32 {
+        #[cfg(target_os = "android")]
+        return android_ad_status();
+        #[cfg(not(target_os = "android"))]
+        0
+    }
+    #[cfg(target_os = "android")]
+    fn android_ad_request(key: &str) {
+        use macroquad::miniquad::native::android::{attach_jni_env, ACTIVITY};
+        use std::ffi::CString;
+        let Ok(key) = CString::new(key) else { return };
+        unsafe {
+            let activity = ACTIVITY;
+            if activity.is_null() {
+                return;
+            }
+            let env = attach_jni_env();
+            if env.is_null() {
+                return;
+            }
+            let f = &**env;
+            let (Some(class_of), Some(method_id), Some(new_string), Some(call_void)) =
+                (f.GetObjectClass, f.GetMethodID, f.NewStringUTF, f.CallVoidMethod)
+            else {
+                return;
+            };
+            let (Some(check), Some(clear)) = (f.ExceptionCheck, f.ExceptionClear) else { return };
+            let id = method_id(env, class_of(env, activity), c"adRequest".as_ptr(), c"(Ljava/lang/String;)V".as_ptr());
+            if id.is_null() {
+                clear(env);
+                return;
+            }
+            let jkey = new_string(env, key.as_ptr());
+            call_void(env, activity, id, jkey);
+            if check(env) != 0 {
+                clear(env);
+            }
+        }
+    }
+    #[cfg(target_os = "android")]
+    fn android_ad_cancel() {
+        use macroquad::miniquad::native::android::{attach_jni_env, ACTIVITY};
+        unsafe {
+            let activity = ACTIVITY;
+            if activity.is_null() {
+                return;
+            }
+            let env = attach_jni_env();
+            if env.is_null() {
+                return;
+            }
+            let f = &**env;
+            let (Some(class_of), Some(method_id), Some(call_void)) = (f.GetObjectClass, f.GetMethodID, f.CallVoidMethod) else {
+                return;
+            };
+            let (Some(check), Some(clear)) = (f.ExceptionCheck, f.ExceptionClear) else { return };
+            let id = method_id(env, class_of(env, activity), c"adCancel".as_ptr(), c"()V".as_ptr());
+            if !id.is_null() {
+                call_void(env, activity, id);
+            }
+            if check(env) != 0 {
+                clear(env);
+            }
+        }
+    }
+    #[cfg(target_os = "android")]
+    fn android_ad_status() -> i32 {
+        use macroquad::miniquad::native::android::{attach_jni_env, ACTIVITY};
+        unsafe {
+            let activity = ACTIVITY;
+            if activity.is_null() {
+                return 5;
+            }
+            let env = attach_jni_env();
+            if env.is_null() {
+                return 5;
+            }
+            let f = &**env;
+            let (Some(class_of), Some(method_id), Some(call_int)) = (f.GetObjectClass, f.GetMethodID, f.CallIntMethod) else {
+                return 5;
+            };
+            let (Some(check), Some(clear)) = (f.ExceptionCheck, f.ExceptionClear) else { return 5 };
+            let id = method_id(env, class_of(env, activity), c"adStatus".as_ptr(), c"()I".as_ptr());
+            if id.is_null() {
+                clear(env);
+                return 5;
+            }
+            let value = call_int(env, activity, id);
+            if check(env) != 0 {
+                clear(env);
+                return 5;
+            }
+            value
+        }
     }
     #[cfg(target_os = "android")]
     fn android_open(url: &str) {
