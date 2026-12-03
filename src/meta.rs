@@ -476,8 +476,9 @@ mod tests {
         }
         let mut save = Save::default();
         save.drops = BUNDLES[0].1;
+        let before = save.jokers;
         assert!(save.buy_bundle(0));
-        assert_eq!(save.jokers, [1, 1, 1]);
+        assert_eq!(save.jokers, before.map(|n| n + BUNDLES[0].0));
         assert!(!save.buy_bundle(0), "para bitti");
     }
 
@@ -493,7 +494,7 @@ mod tests {
     #[test]
     fn gift_is_daily_and_shop_ads_are_capped() {
         let mut save = Save::default();
-        assert_eq!((save.claim_gift(5), save.claim_gift(5), save.claim_gift(6)), (30, 0, 30));
+        assert_eq!((save.claim_gift(5), save.claim_gift(5), save.claim_gift(6)), (40, 0, 40));
         for _ in 0..AD_CAP {
             assert_eq!(save.reward_shop_ad(5), AD_DROPS);
         }
