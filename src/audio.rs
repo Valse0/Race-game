@@ -164,11 +164,11 @@ fn music_wav() -> Vec<u8> {
 }
 
 struct NativeAudio {
-    packs: Vec<Vec<Sound>>,
+    packs: Vec<Vec<Option<Sound>>>,
     effects: Vec<Option<Sound>>,
-    previews: Vec<Sound>,
-    music: Sound,
-    engine: Sound,
+    previews: Vec<Option<Sound>>,
+    music: Option<Sound>,
+    engine: Option<Sound>,
     active_pack: usize,
     sound_on: bool,
     music_on: bool,
@@ -187,14 +187,10 @@ pub async fn init() {
     for pack in 0..4 {
         let mut notes = Vec::new();
         for note in 0..NOTES.len() {
-            if let Ok(sound) = audio::load_sound_from_bytes(&pack_note(pack, note)).await {
-                notes.push(sound);
-            }
+            notes.push(audio::load_sound_from_bytes(&pack_note(pack, note)).await.ok());
         }
         packs.push(notes);
-        if let Ok(sound) = audio::load_sound_from_bytes(&preview_wav(pack)).await {
-            previews.push(sound);
-        }
+        previews.push(audio::load_sound_from_bytes(&preview_wav(pack)).await.ok());
     }
     let mut effects = Vec::new();
     for id in 0..11 {
@@ -210,16 +206,14 @@ pub async fn init() {
         Tone::new(139.0, 1.2, 0.08, 1),
     ], 1.2);
     let engine = audio::load_sound_from_bytes(&engine_wav).await.ok();
-    if let (Some(music), Some(engine)) = (music, engine) {
-        AUDIO.with(|slot| {
-            *slot.borrow_mut() = Some(NativeAudio {
-                packs, effects, previews, music, engine, active_pack: 0,
-                sound_on: true, music_on: true, music_playing: false,
-                engine_cars: 0, engine_playing: false,
-            });
+    AUDIO.with(|slot| {
+        *slot.borrow_mut() = Some(NativeAudio {
+            packs, effects, previews, music, engine, active_pack: 0,
+            sound_on: true, music_on: true, music_playing: false,
+            engine_cars: 0, engine_playing: false,
         });
-        set_audio(true, true);
-    }
+    });
+    set_audio(true, true);
 }
 
 pub fn sound(id: usize, step: u32) {
@@ -229,7 +223,7 @@ pub fn sound(id: usize, step: u32) {
         if !state.sound_on { return; }
         if id == 2 {
             let note = TUNE[step as usize % TUNE.len()];
-            if let Some(sound) = state.packs.get(state.active_pack).and_then(|p| p.get(note)) {
+            if let Some(Some(sound)) = state.packs.get(state.active_pack).and_then(|p| p.get(note)) {
                 audio::play_sound_once(sound);
             }
         } else if let Some(Some(sound)) = state.effects.get(id) {
@@ -244,15 +238,17 @@ pub fn set_audio(sound_on: bool, music_on: bool) {
         let Some(state) = slot.as_mut() else { return };
         state.sound_on = sound_on;
         state.music_on = music_on;
-        if music_on && !state.music_playing {
-            audio::play_sound(&state.music, PlaySoundParams { looped: true, volume: 0.45 });
-            state.music_playing = true;
-        } else if !music_on && state.music_playing {
-            audio::stop_sound(&state.music);
-            state.music_playing = false;
+        if let Some(music) = state.music.as_ref() {
+            if music_on && !state.music_playing {
+                audio::play_sound(music, PlaySoundParams { looped: true, volume: 0.45 });
+                state.music_playing = true;
+            } else if !music_on && state.music_playing {
+                audio::stop_sound(music);
+                state.music_playing = false;
+            }
         }
         if !sound_on && state.engine_playing {
-            audio::stop_sound(&state.engine);
+            if let Some(engine) = state.engine.as_ref() { audio::stop_sound(engine); }
             state.engine_playing = false;
             state.engine_cars = 0;
         }
@@ -272,7 +268,7 @@ pub fn preview(pack: usize) {
         let slot = slot.borrow();
         let Some(state) = slot.as_ref() else { return };
         if state.sound_on {
-            if let Some(sound) = state.previews.get(pack) { audio::play_sound_once(sound); }
+            if let Some(Some(sound)) = state.previews.get(pack) { audio::play_sound_once(sound); }
         }
     });
 }
@@ -282,14 +278,19 @@ pub fn engine(cars: usize) {
         let mut slot = slot.borrow_mut();
         let Some(state) = slot.as_mut() else { return };
         let wanted = if state.sound_on { cars.min(5) } else { 0 };
+        if wanted == state.engine_cars { return; }
         if wanted == 0 {
-            if state.engine_playing { audio::stop_sound(&state.engine); }
+            if let Some(engine) = state.engine.as_ref() {
+                if state.engine_playing { audio::stop_sound(engine); }
+            }
             state.engine_playing = false;
             state.engine_cars = 0;
-        } else {
-            audio::set_sound_volume(&state.engine, (0.18 + wanted as f32 * 0.06).min(0.48));
-            if !state.engine_playing {
-                audio::play_sound(&state.engine, PlaySoundParams { looped: true, volume: 0.25 });
+        } else if let Some(engine) = state.engine.as_ref() {
+            let volume = (0.18 + wanted as f32 * 0.06).min(0.48);
+            if state.engine_playing {
+                audio::set_sound_volume(engine, volume);
+            } else {
+                audio::play_sound(engine, PlaySoundParams { looped: true, volume });
                 state.engine_playing = true;
             }
             state.engine_cars = wanted;
