@@ -152,9 +152,8 @@ fn music_wav() -> Vec<u8> {
     ];
     let mut tones = Vec::new();
     for (bar, chord) in chords.iter().enumerate() {
-        for (i, f) in chord.iter().enumerate() {
+        for f in chord {
             tones.push(Tone::new(*f, 3.6, 0.022, 0).at(bar as f32 * 3.6));
-            let _ = i;
         }
         if bar % 2 == 1 {
             tones.push(Tone::new(NOTES[(bar * 3) % NOTES.len()], 1.1, 0.025, 0).at(bar as f32 * 3.6 + 1.6));
@@ -240,7 +239,7 @@ pub fn set_audio(sound_on: bool, music_on: bool) {
         state.music_on = music_on;
         if let Some(music) = state.music.as_ref() {
             if music_on && !state.music_playing {
-                audio::play_sound(music, PlaySoundParams { looped: true, volume: 0.45 });
+                audio::play_sound(music, PlaySoundParams { looped: true, volume: 0.8 });
                 state.music_playing = true;
             } else if !music_on && state.music_playing {
                 audio::stop_sound(music);
@@ -286,7 +285,7 @@ pub fn engine(cars: usize) {
             state.engine_playing = false;
             state.engine_cars = 0;
         } else if let Some(engine) = state.engine.as_ref() {
-            let volume = (0.18 + wanted as f32 * 0.06).min(0.48);
+            let volume = (0.045 + wanted as f32 * 0.012).min(0.105);
             if state.engine_playing {
                 audio::set_sound_volume(engine, volume);
             } else {
