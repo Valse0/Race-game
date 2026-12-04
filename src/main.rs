@@ -1,5 +1,7 @@
 //! Tint Town: uygulama döngüsü ve ekranlar arası geçiş.
 mod ads;
+#[cfg(target_os = "android")]
+mod audio;
 mod draw;
 mod platform;
 mod play;
@@ -58,6 +60,9 @@ fn window() -> Conf {
 
 #[macroquad::main(window)]
 async fn main() {
+    #[cfg(target_os = "android")]
+    audio::init().await;
+
     let mut canvas = Canvas::new();
     let mut save = platform::load().map_or_else(Save::default, |text| Save::decode(&text));
     // Son yazılan kayıt; değişince yeniden yazılır.
