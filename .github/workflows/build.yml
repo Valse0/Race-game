@@ -71,17 +71,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Yayın anahtarı (varsa)
+      - name: Yayın anahtarını doğrula
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/tinttown.jks"
-            echo "KEYSTORE_FILE=$RUNNER_TEMP/tinttown.jks" >> "$GITHUB_ENV"
-            echo "ANAHTAR=var" >> "$GITHUB_ENV"
-          else
-            echo "ANAHTAR=yok (hata ayıklama anahtarıyla imzalanacak)" >> "$GITHUB_ENV"
+          set -euo pipefail
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::KEYSTORE_B64 veya KEYSTORE_PASSWORD secret eksik."
+            exit 1
           fi
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/tinttown.jks"
+          test -s "$RUNNER_TEMP/tinttown.jks"
+          keytool -list -keystore "$RUNNER_TEMP/tinttown.jks" -storepass "$KEYSTORE_PASSWORD" -alias tinttown >/dev/null
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/tinttown.jks" >> "$GITHUB_ENV"
+          echo "Yayın anahtarı ve tinttown alias doğrulandı."
       - name: Gradle ile APK üret
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
