@@ -1,7 +1,7 @@
 name: build
 on:
   push:
-    branches: [main, android-gradle]
+    branches: [main, android-gradle, release-prep]
   workflow_dispatch:
 
 jobs:
