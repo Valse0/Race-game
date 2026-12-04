@@ -109,7 +109,7 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           APK=android/app/build/outputs/apk/release/app-release.apk
           KEYSTORE_SHA=$(keytool -list -v -keystore "$RUNNER_TEMP/tinttown.jks" -storepass "$KEYSTORE_PASSWORD" -alias tinttown 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -1 | tr -d ':' | tr '[:lower:]' '[:upper:]')
-          APK_SHA=$("$BT/apksigner" verify --print-certs "$APK" 2>/dev/null | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1 | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          APK_SHA=$("$BT/apksigner" verify --print-certs "$APK" 2>/dev/null | sed -n 's/^V2 Signer: certificate SHA-256 digest: //p' | head -1 | tr -d ':' | tr '[:lower:]' '[:upper:]')
           USER_SHA='C5ECB0BD1124C49A1CF4A53DDDCEBB829E5AAC69323F1E256CF501DBA42886F5'
           echo "Kullanıcının verdiği SHA-256 : $USER_SHA"
           echo "Secrets içindeki keystore SHA : ${KEYSTORE_SHA:-OKUNAMADI}"
