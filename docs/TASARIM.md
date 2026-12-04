@@ -36,7 +36,7 @@ Hızlı dokunan bir botla (`solver::spam_win_rate`) ölçüm, kazanma oranı (%)
 
 ## Bölümler
 
-50 bölüm: 8×8'den 22×22'ye. Bölüm haritası ve albüm dört sayfadır (sayfa başına 15).
+60 bölüm: 8×8'den 22×22'ye. Bölüm haritası ve albüm dört sayfadır (sayfa başına 15). 51-60. bölümler "çok zor" gruptur (sıra arama hedefi 0-2 serbest tur).
 Her bölümün sırası `sira_ara` testiyle hesaplanır; zorluk eğrisi `TARGET` dizisindedir.
 Bölüm 25-50 aynı dengeyle yeni resimler getirir (Kız Kulesi, tramvay, uçurtma, ördek...).
 
@@ -44,7 +44,7 @@ Bölüm 25-50 aynı dengeyle yeni resimler getirir (Kız Kulesi, tramvay, uçurt
 
 | Mod | Ne oynanır | Fark | Ödül (damla) |
 |-----|-----------|------|--------------|
-| Yolculuk | 50 İstanbul bölümü, sırayla açılır | Temel kurallar | ilk geçiş 50 + yıldız × 10; tekrar 10 + yıldız × 5 |
+| Yolculuk | 60 İstanbul bölümü, sırayla açılır | Temel kurallar | ilk geçiş 50 + yıldız × 10; tekrar 10 + yıldız × 5 |
 | Günün Çinisi | Her gün yeni, simetrik 14×14 çini, 5 renk | Herkese aynı, günde bir ödül | 80 + seri × 10 (en çok +70) |
 | Trafik Saati | Peş peşe 10×10 çiniler, süreye karşı | 80 sn; her çini +24 sn; arabalar hızlı | her çini 12 |
 | Sakin | Açtığın bölümler | Kaybetmek yok: araba sıraya döner | yok |
@@ -64,13 +64,13 @@ yoldaki arabalar sıraların başına döner. (Trafik Saati'nde yoktur.)
 
 **Şu an her şey test modudur: gerçek ödeme ve gerçek reklam yoktur.**
 
-- Damla: bölüm ödülleri, günlük hediye (30), ödüllü test reklamı (40, günde 5).
+- Damla: bölüm ödülleri, günlük hediye (40, mağazanın en altında), ödüllü reklam (40, günde 5).
 - Ödüllü reklam yerleri: mağaza, bölüm ödülünü 2×, kaybedince devam.
 - Geçiş (zorunlu) reklam yok: erken testte oyuncuyu kaçırır.
 - Can sistemi yok.
 - "Yakında" ürünleri: Başlangıç Paketi, Damla Kavanozu, Reklamsız. Fiyatlar
   deneme amaçlıdır; dokunuşlar ilgi olarak sayılır.
-- Mağaza: 5 araba, 4 yol, 4 ses paketi, 3 joker.
+- Mağaza: 8 araba (Çiçekli, Gökkuşağı, Altın yeni), 7 yol (Lavanta, Şeker, Neon yeni), 4 ses paketi, 3 joker ve iki joker paketi (1 ya da 3 adet her jokerden, indirimli). Günlük hediye ve reklam bölümü en altta, tüm tekliflerin sonunda.
 
 Aşamalar:
 
@@ -142,3 +142,13 @@ Android'de Intent ile tarayıcı açılır. Ankette ödül yoktur, oyunu etkilem
 ## Yayın
 
 Reklam ve mağaza adımları: [YAYIN.md](YAYIN.md).
+
+## Diller
+
+7 dil: Türkçe (kaynak), English, Español, हिन्दी, Português, Indonesia, Tiếng Việt. Türkçe metin çeviri anahtarıdır;
+tablolar `assets/lang/ui.tsv` ve `levels.tsv` (sütunlar `Lang` sırasındadır). Çizimde `Canvas` metni otomatik çevirir;
+sayı içeren metinler `tf("... {} ...", &[..])` kullanır. Dil, Ayarlar'dan değişir; ilk açılışta cihaz dili
+(web: `navigator.language`, Android: sistem özelliği) kullanılır, desteklenmiyorsa İngilizce. Hintçe için
+yazı şekillendirme (`src/shaped.rs`, rustybuzz + fontdue) gerekir; Vietnamca Noto Sans ile çizilir.
+Bölge adları (MODA, BALAT...) çevrilmez. Yeni metin eklerken `cargo test` eksik çeviriyi yakalar;
+`TINT_I18N_TRACE=1` ile çalıştırınca çevirisi olmayan metinler yazdırılır.
