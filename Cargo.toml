@@ -6,7 +6,7 @@ description = "Tint Town: gri şehri boyayan arabalar"
 
 [dependencies]
 fontdue = "0.9"
-macroquad = "0.4"
+macroquad = { version = "0.4", features = ["audio"] }
 rustybuzz = "0.20"
 
 [profile.release]
