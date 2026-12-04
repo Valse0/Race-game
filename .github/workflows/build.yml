@@ -6,6 +6,8 @@ on:
 
 jobs:
   web:
+    # Web derlemesi yalnızca ana dalın web yayını için çalışır.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -18,13 +20,11 @@ jobs:
           mkdir dist
           cp web/index.html web/renk.js web/gizlilik.html target/wasm32-unknown-unknown/release/race-game.wasm dist/
           curl -fsSL https://not-fl3.github.io/miniquad-samples/mq_js_bundle.js -o dist/mq_js_bundle.js
-          # Telefon tarayıcısı eski sürümü önbellekten açmasın.
           sed -i "s/__SURUM__/${GITHUB_SHA::7}/g" dist/index.html
       - uses: actions/upload-artifact@v4
         with:
           name: tint-town-web
           path: dist
-      # GitHub Pages için (iPhone ve bilgisayarda tarayıcıdan oynamak).
       - name: Web sürümünü gh-pages dalına gönder
         if: github.ref == 'refs/heads/main'
         env:
@@ -43,20 +43,15 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      # cargo-quad-apk v4 kilit dosyasını okuyamıyor, imajdaki Rust da eski.
       - run: rm Cargo.lock
-      # Docker imajındaki Rust eski; kütüphaneler için güncel sürüm kuruluyor.
       - run: >
           docker run --rm -v "$PWD:/root/src" -w /root/src notfl3/cargo-apk
           sh -c "rustup toolchain install stable --profile minimal
           && rustup default stable
           && rustup target add aarch64-linux-android armv7-linux-androideabi
           && cargo quad-apk build --release"
-      # Reklam SDK'sı Gradle ister: Rust kitaplığı yukarıdaki derlemeden alınır,
-      # Java kısmı ve AdMob android/ klasöründeki Gradle projesiyle paketlenir.
       - name: Rust kitaplıklarını Gradle projesine al
         run: |
-          # Docker dosyaları kök kullanıcıyla bırakıyor; Gradle eylemi çalışma alanını tarar.
           sudo chown -R "$(id -u):$(id -g)" target
           APK=target/android-artifacts/release/apk/race-game.apk
           mkdir -p /tmp/libs && unzip -o "$APK" 'lib/*' -d /tmp/libs
@@ -88,44 +83,52 @@ jobs:
           echo "Yayın anahtarı ve tinttown alias doğrulandı."
       - name: Gradle ile APK üret
         env:
+          KEYSTORE_FILE: ${{ runner.temp }}/tinttown.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
         working-directory: android
         run: |
-          echo "Yayın anahtarı: $ANAHTAR"
-          gradle --no-daemon assembleDebug assembleRelease
+          set -euo pipefail
+          gradle --no-daemon assembleDebug assembleRelease :app:signingReport
       - name: APK'yı denetle
         run: |
+          set -euo pipefail
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           for APK in android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/release/app-release.apk; do
             echo "== $APK"
             ls -l "$APK"
-            "$BT/apksigner" verify --verbose --print-certs "$APK" | head -8 || echo "IMZA-GECERSIZ"
+            "$BT/apksigner" verify --verbose --print-certs "$APK" | head -12
             "$BT/aapt" dump badging "$APK" | head -12
-            "$BT/zipalign" -c -v 4 "$APK" | tail -2 || echo "HIZALAMA-HATALI"
-            unzip -l "$APK" | grep -E "lib/|classes|\.dex" | head -12
+            "$BT/zipalign" -c -v 4 "$APK" | tail -2
           done
-      - name: Yayın APK imzasını anahtarla karşılaştır
+      - name: Yayın APK imzasını keystore ve verilen SHA-256 ile karşılaştır
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           APK=android/app/build/outputs/apk/release/app-release.apk
-          EXPECTED=$(keytool -list -v -keystore "$RUNNER_TEMP/tinttown.jks" -storepass "$KEYSTORE_PASSWORD" -alias tinttown | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')
-          ACTUAL=$("$BT/apksigner" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')
-          if [ -z "$EXPECTED" ] || [ "$EXPECTED" != "$ACTUAL" ]; then
-            echo "::error::Release APK imzası yüklenen tinttown.jks anahtarıyla eşleşmiyor."
+          KEYSTORE_SHA=$(keytool -list -v -keystore "$RUNNER_TEMP/tinttown.jks" -storepass "$KEYSTORE_PASSWORD" -alias tinttown 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -1 | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          APK_SHA=$("$BT/apksigner" verify --print-certs "$APK" 2>/dev/null | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1 | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          USER_SHA='C5ECB0BD1124C49A1CF4A53DDDCEBB829E5AAC69323F1E256CF501DBA42886F5'
+          echo "Kullanıcının verdiği SHA-256 : $USER_SHA"
+          echo "Secrets içindeki keystore SHA : ${KEYSTORE_SHA:-OKUNAMADI}"
+          echo "Release APK SHA-256           : ${APK_SHA:-OKUNAMADI}"
+          if [ -z "$KEYSTORE_SHA" ] || [ "$KEYSTORE_SHA" != "$USER_SHA" ]; then
+            echo "::error::GitHub secret içindeki keystore, kullanıcının verdiği SHA-256 parmak iziyle eşleşmiyor."
             exit 1
           fi
-          echo "Release APK imzası tinttown.jks sertifikasıyla eşleşti."
+          if [ -z "$APK_SHA" ] || [ "$KEYSTORE_SHA" != "$APK_SHA" ]; then
+            echo "::error::Gradle release APK, doğrulanmış keystore sertifikasıyla imzalanmamış. Signing report ve APK SHA değerlerini inceleyin."
+            exit 1
+          fi
+          echo "BAŞARILI: Release APK, kullanıcının verdiği keystore ile aynı SHA-256 sertifikasını taşıyor."
       - uses: actions/upload-artifact@v4
         with:
           name: tint-town-apk
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build/outputs/apk/release/app-release.apk
-      # Test sürümü: test reklamlı (hata ayıklama) APK. Mağaza sürümü: gerçek reklam kimlikleri.
       - name: Sürümleri yayınla
         if: github.ref == 'refs/heads/main'
         env:
