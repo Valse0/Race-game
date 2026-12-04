@@ -105,6 +105,20 @@ jobs:
             "$BT/zipalign" -c -v 4 "$APK" | tail -2 || echo "HIZALAMA-HATALI"
             unzip -l "$APK" | grep -E "lib/|classes|\.dex" | head -12
           done
+      - name: Yayın APK imzasını anahtarla karşılaştır
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          EXPECTED=$(keytool -list -v -keystore "$RUNNER_TEMP/tinttown.jks" -storepass "$KEYSTORE_PASSWORD" -alias tinttown | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          ACTUAL=$("$BT/apksigner" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          if [ -z "$EXPECTED" ] || [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "::error::Release APK imzası yüklenen tinttown.jks anahtarıyla eşleşmiyor."
+            exit 1
+          fi
+          echo "Release APK imzası tinttown.jks sertifikasıyla eşleşti."
       - uses: actions/upload-artifact@v4
         with:
           name: tint-town-apk
