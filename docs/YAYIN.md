@@ -3,11 +3,11 @@
 Durum: Android APK'sı **gerçek AdMob SDK'sı** ile derlenir (Gradle + `android/`). Debug APK Google test
 reklamlarını, release APK gerçek kimlikleri kullanır. [x] yapıldı, [ ] sende.
 
-## 1. Oyun tarafı (hazır)
+## 1. Oyun tarafı
 
 - [x] Ad: Tint Town, paket: `com.valse0.tinttown`
 - [x] 60 bölüm, 7 dil (TR, EN, ES, HI, PT, ID, VI), kalp simgesi (Ko-fi + anket)
-- [x] Mağaza: araçlar, yollar, sesler, joker paketleri, en altta günlük hediye (+40 damla) ve ödüllü reklam
+- [x] Mağaza: araçlar, yollar, sesler, joker paketleri, günlük hediye (+40 damla) ve ödüllü reklam
 - [x] Gizlilik sayfası: https://valse0.github.io/Tint-Town/gizlilik.html
 - [x] Simge: `android/app/src/main/res/mipmap-*`, mağaza için `docs/store/store_512.png` ve `store_1024.png`
 - [x] AdMob: uygulama ve üç ödüllü birim (Mağaza 40 damla, Bölüm sonu 2×, Kaybedince devam et)
@@ -17,42 +17,46 @@ reklamlarını, release APK gerçek kimlikleri kullanır. [x] yapıldı, [ ] sen
 `cargo-quad-apk` Rust kitaplığını (`librace-game.so`) üretir; `android/` Gradle projesi onu Java kodu
 (`MainActivity`, `AdBridge`) ve AdMob/UMP SDK'sıyla paketler. CI (`.github/workflows/build.yml`):
 
-- Debug APK → `test` sürümü (`tint-town.apk`), Google test kimlikleri, hata ayıklama imzası
-- Release APK → `store` sürümü (`tint-town-release.apk`), gerçek AdMob kimlikleri, **senin anahtarınla imzalı**
-- Yalnızca `main` dalı sürüm yayımlar; diğer dallar derler ve yapıt (artifact) bırakır
+- Debug APK → test reklam kimlikleri ve hata ayıklama imzası
+- Release APK → gerçek AdMob kimlikleri ve **senin yayın anahtarınla imzalı**
+- Yayın anahtarı veya parola eksikse release derlemesi hata verir; debug anahtarına sessizce geri dönmez.
+- Yalnızca `main` dalı sürüm yayımlar; diğer dallar derler ve yapıt (artifact) bırakır.
 
 ### İmza anahtarı
 
 Anahtar (`tinttown.jks`, takma ad `tinttown`) repoda **durmaz**. GitHub > Settings > Secrets and variables >
-Actions altına iki gizli değer ekle:
+Actions altında şu iki gizli değer bulunmalıdır:
 
 - `KEYSTORE_B64`: `tinttown.jks` dosyasının base64 metni
 - `KEYSTORE_PASSWORD`: anahtar parolası
 
-Eklenmezse release APK hata ayıklama anahtarıyla imzalanır ve **mağazaya yüklenemez**.
-Anahtarı ve parolayı yedekle: kaybedersen uygulamayı güncelleyemezsin.
+GitHub Actions yayın derlemesi dosyayı geçici alana çıkarır, parolayı ve `tinttown` takma adını doğrular,
+ardından üretilen APK'nın sertifika parmak izini anahtarla karşılaştırır. Anahtarı ve parolayı güvenli
+iki ayrı yerde yedekle: kaybedersen uygulamayı aynı imzayla güncellemek zorlaşır.
 
-## 3. AdMob (sende)
+## 3. AdMob
 
-- Uygulamayı AdMob'da mağaza yayınından sonra mağazaya bağla; yeni uygulamalar inceleme ve
-  **app-ads.txt** denetiminden geçer (kök alan adı gerekir; github.io proje sayfası kök değildir).
-- Hesabının "reklam kazanmaya uygun" durumuna geçtiğini Politika merkezi / Ödemeler'den izle.
+- Uygulamayı mağaza yayını sonrasında AdMob'da ilgili mağaza kaydıyla ilişkilendir; yeni uygulamalar inceleme
+  ve `app-ads.txt` denetiminden geçebilir.
+- Hesabının reklam sunmaya uygun durumunu AdMob Politika merkezi / Ödemeler bölümünden izle.
 - AB/İngiltere için UMP onay formu (Gizlilik ve mesajlaşma) açık olmalı; uygulama onay penceresini gösterir.
-- Test ederken **kendi gerçek reklamına tıklama** (hesap kapanabilir). Gerçek birimler yalnızca release APK'dadır.
+- Test ederken **kendi gerçek reklamına tıklama**. Debug derlemesi test reklam kimliklerini, release derlemesi
+  gerçek reklam birimlerini kullanır.
 
-## 4. Mağazalar (sende)
+## 4. İlk mağaza: OPPO
 
-- **OPPO**: developers.oppomobile.com. İmzalı release APK, gizlilik bağlantısı, ekran görüntüleri, yaş derecesi.
-- **Xiaomi GetApps**: global.developer.mi.com. Kimlik/şirket doğrulaması ister.
-- İsteğe bağlı: Google Play (AAB ister; şu an APK üretiyoruz).
+- Geliştirici portalı: https://developers.oppomobile.com
+- İlk hedef OPPO App Market. Geliştirici hesabı ve uygulama kaydı açıldıktan sonra portalın istediği
+  paket, imza, gizlilik, yaş derecesi ve görsel koşullarını kontrol edeceğiz.
+- İkinci hedef Xiaomi GetApps: https://global.developer.mi.com
 
-Ortak: simge 512×512, 2-4 ekran görüntüsü, kısa açıklama, gizlilik bağlantısı
-`https://valse0.github.io/Tint-Town/gizlilik.html`. Oyun metni 7 dilde olduğu için mağaza açıklamasını
-İngilizce ve Türkçe (isteğe bağlı İspanyolca, Hintçe, Portekizce, Endonezce, Vietnamca) girmek yeterli.
+Ortak hazırlık: uygulama simgesi, 2-4 gerçek oyun ekran görüntüsü, kısa/uzun açıklama ve gizlilik bağlantısı
+`https://valse0.github.io/Tint-Town/gizlilik.html`. Oyun 7 dil içerdiğinden mağaza metinlerini önce
+İngilizce ve Türkçe hazırlamak; diğer dilleri portalın gereksinimine göre eklemek yeterli olabilir.
 
 ## Dürüst notlar
 
-- Android'de reklam köprüsü (JNI), kalp kartı bağlantısı ve dil algılama **gerçek cihazda denenmedi**; yalnızca derlenip doğrulandı.
+- Android'de reklam köprüsü (JNI), kalp kartı bağlantısı ve dil algılama gerçek cihazda doğrulanmalı.
 - Web sürümü iPhone emülasyonuyla denendi, gerçek iPhone'da değil.
-- Android APK sessizdir (ses yalnızca web'de).
+- **Android APK'da ses henüz çalışmıyor;** native ses köprüsü yayın öncesi tamamlanıp gerçek cihazda denenmeli.
 - Mağazadaki "yakında" ürünleri gerçek satış değildir; fiyatlar yer tutucudur.
