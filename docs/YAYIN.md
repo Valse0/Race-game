@@ -58,5 +58,5 @@ Ortak hazırlık: uygulama simgesi, 2-4 gerçek oyun ekran görüntüsü, kısa/
 
 - Android'de reklam köprüsü (JNI), kalp kartı bağlantısı ve dil algılama gerçek cihazda doğrulanmalı.
 - Web sürümü iPhone emülasyonuyla denendi, gerçek iPhone'da değil.
-- **Android APK'da ses henüz çalışmıyor;** native ses köprüsü yayın öncesi tamamlanıp gerçek cihazda denenmeli.
+- Android için Macroquad ses altyapısı etkinleştirildi; dört ses paketi, efektler, fon müziği ve motor sesi prosedürel olarak üretiliyor. Derleme ve gerçek cihaz testi henüz yapılmadı; OPPO cihazında doğrulanmadan sesin çalıştığı kabul edilmemeli.
 - Mağazadaki "yakında" ürünleri gerçek satış değildir; fiyatlar yer tutucudur.
