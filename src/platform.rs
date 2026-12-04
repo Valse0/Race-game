@@ -1,6 +1,6 @@
 //! Ses, kayıt, tarih ve sayfa rengi.
-//! Web'de bunlar `web/renk.js` ile yapılır; diğer sistemlerde kayıt dosyaya
-//! yazılır ve ses yoktur.
+//! Web sesleri `web/renk.js` ile, Android sesleri `audio.rs` ve Macroquad ile üretilir.
+//! Diğer yerel platformlarda ses kapalıdır; kayıt dosyaya yazılır.
 
 #[derive(Clone, Copy)]
 pub enum Sfx {
