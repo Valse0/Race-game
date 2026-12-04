@@ -1,5 +1,6 @@
 //! Oyun ekranı: dokunuşlar, jokerler, sesler ve bölüm sonu.
 use macroquad::prelude::*;
+use race_game::i18n::{t, tf};
 use race_game::game::{Event, Game, Refusal, Rules, Status, Tap};
 use race_game::generator;
 use race_game::levels::{self, COUNT, LEVELS};
@@ -238,7 +239,7 @@ impl Play {
         if save.jokers[joker as usize] == 0 {
             if save.buy_joker(joker) {
                 platform::sound(Sfx::Coin, 0);
-                self.say(format!("{} alındı. Kullanmak için tekrar dokun", joker.name()), now + 3.0);
+                self.say(tf("{} alındı. Kullanmak için tekrar dokun", &[&joker.name()]), now + 3.0);
             } else {
                 self.refuse("Yeterli damlan yok", now);
             }
@@ -326,7 +327,7 @@ impl Play {
                         Mode::Rush { .. } => {
                             self.finished += 1;
                             let drops = save.record_rush(self.finished);
-                            self.say(format!("+{RUSH_BONUS:.0} saniye"), now + 1.6);
+                            self.say(tf("+{} saniye", &[&format!("{RUSH_BONUS:.0}")]), now + 1.6);
                             Some(Reward { drops, new_postcard: false, gift: 0 })
                         }
                         Mode::Zen(_) => None,
@@ -364,7 +365,7 @@ impl Play {
         match self.mode {
             Mode::Journey(level) | Mode::Zen(level) => LEVELS[level].name.to_owned(),
             Mode::Daily(_) => "GÜNÜN ÇİNİSİ".to_owned(),
-            Mode::Rush { round, .. } => format!("ÇİNİ {}", round + 1),
+            Mode::Rush { round, .. } => tf("ÇİNİ {}", &[&(round + 1)]),
         }
     }
 
@@ -391,7 +392,7 @@ impl Play {
             let color = ui.theme.road(0.5);
             ui.canvas.shade_rect(vec2(x + fill / 2.0, y), vec2(fill, 8.0), 4.0, mix(color, WHITE, 0.35), color);
         }
-        let percent = format!("%{}", (progress * 100.0).floor() as u32);
+        let percent = tf("%{}", &[&((progress * 100.0).floor() as u32)]);
         ui.canvas.text_left(&percent, vec2(x + w + 8.0, y + 5.0), 14.0, soft, Weight::Bold);
 
         if self.rush() {
@@ -463,13 +464,13 @@ impl Play {
         }
         let note = match (won, self.mode, &self.reward) {
             (true, Mode::Journey(level), Some(r)) if r.new_postcard => {
-                format!("\"{}\" kartpostalı albümüne eklendi", LEVELS[level].title)
+                tf("\"{}\" kartpostalı albümüne eklendi", &[&t(LEVELS[level].title)])
             }
             (true, Mode::Zen(level), _) => LEVELS[level].note.to_owned(),
-            (true, Mode::Daily(day), Some(r)) if r.drops > 0 => format!("{} günlük seri", save.streak(day)),
+            (true, Mode::Daily(day), Some(r)) if r.drops > 0 => tf("{} günlük seri", &[&save.streak(day)]),
             (true, Mode::Daily(_), _) => "Bugünün ödülünü zaten aldın".to_owned(),
-            (true, _, _) => format!("Cepte en çok {} araba bekledi", self.game.peak_pocket),
-            (false, Mode::Rush { .. }, _) => format!("{} çini · rekor {}", self.finished, save.rush_best),
+            (true, _, _) => tf("Cepte en çok {} araba bekledi", &[&self.game.peak_pocket]),
+            (false, Mode::Rush { .. }, _) => tf("{} çini · rekor {}", &[&self.finished, &save.rush_best]),
             _ => "Cep doldu ve hiçbiri boyayamıyor.".to_owned(),
         };
         let note_y = match (won, self.zen()) {
@@ -482,9 +483,9 @@ impl Play {
         if let Some(reward) = self.reward.as_ref().filter(|r| won && r.drops > 0) {
             let total = reward.drops * if self.doubled { 2 } else { 1 };
             let shown = (total as f32 * ((since - 2.0) / 0.7).clamp(0.0, 1.0)).round() as u32;
-            let mut text = format!("+{shown} damla");
+            let mut text = tf("+{} damla", &[&shown]);
             if reward.gift > 0 {
-                text += &format!(" · +{} armağan", reward.gift);
+                text += &tf(" · +{} armağan", &[&reward.gift]);
             }
             // Ödülün yanında: reklam izleyip ikiye katlama.
             let offer = !self.doubled;
@@ -497,7 +498,7 @@ impl Play {
             if offer {
                 let at = area(354.0, 712.0, 178.0, 38.0);
                 ui.canvas.pane(&ui.theme, at.0, at.1, 19.0, Some(hex(0xF7C443)));
-                ui.canvas.text("2× İÇİN TEST REKLAMI", at.0 + vec2(0.0, 5.0), 13.0, ink, Weight::Bold);
+                ui.canvas.text(if crate::ads::test_ads() { "2× İÇİN TEST REKLAMI" } else { "2× İÇİN REKLAM İZLE" }, at.0 + vec2(0.0, 5.0), 13.0, ink, Weight::Bold);
                 if ui.hit(at) {
                     return Some(Nav::Ad(Purpose::Double));
                 }
@@ -544,10 +545,10 @@ impl Play {
         if !self.rush() && !self.game.revived {
             let affordable = save.drops >= REVIVE_PRICE;
             ui.canvas.text("Cebe bir yer açıp devam edebilirsin:", vec2(240.0, 660.0), 14.0, soft, Weight::Light);
-            if ui.button(area(240.0, 696.0, 280.0, 46.0), "TEST REKLAMI İZLE", false) {
+            if ui.button(area(240.0, 696.0, 280.0, 46.0), if crate::ads::test_ads() { "TEST REKLAMI İZLE" } else { "REKLAM İZLE" }, false) {
                 return Some(Nav::Ad(Purpose::Revive));
             }
-            let label = format!("DEVAM ET · {REVIVE_PRICE} DAMLA");
+            let label = tf("DEVAM ET · {} DAMLA", &[&REVIVE_PRICE]);
             if ui.button(top, &label, affordable) && save.spend(REVIVE_PRICE) && self.game.revive() {
                 platform::sound(Sfx::Joker, 0);
                 self.ended = None;

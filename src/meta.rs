@@ -1,4 +1,5 @@
 //! İlerleme, para (damla), jokerler, mağaza ve kayıt biçimi.
+use crate::i18n::t;
 use crate::levels::{COUNT, LEVELS};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -12,17 +13,17 @@ impl Joker {
     pub const ALL: [Joker; 3] = [Joker::Slot, Joker::Crane, Joker::Rain];
 
     pub fn name(self) -> &'static str {
-        ["Ek Cep", "Vinç", "Yağmur"][self as usize]
+        t(["Ek Cep", "Vinç", "Yağmur"][self as usize])
     }
     pub fn price(self) -> u32 {
         [60, 80, 100][self as usize]
     }
     pub fn about(self) -> &'static str {
-        [
+        t([
             "Cebe bir yer daha açar.",
             "Sırada arkada bekleyen arabayı gönderir.",
             "Cepteki arabanın boyası şehre yağar.",
-        ][self as usize]
+        ][self as usize])
     }
 }
 
@@ -117,6 +118,8 @@ pub struct Save {
     pub sound: bool,
     pub music: bool,
     pub dark: bool,
+    /// 0: sistem dili, 1..=7: `i18n::ALL` sırası.
+    pub lang: u32,
     /// Günün çinisinin en son bitirildiği gün (0: hiç).
     pub daily_day: u32,
     streak: u32,
@@ -148,6 +151,7 @@ impl Default for Save {
             sound: true,
             music: true,
             dark: false,
+            lang: 0,
             daily_day: 0,
             streak: 0,
             rush_best: 0,
@@ -363,6 +367,7 @@ impl Save {
             format!("settings={}", join(&[self.sound as u32, self.music as u32, self.dark as u32])),
             format!("daily={}", join(&[self.daily_day, self.streak])),
             format!("rush={}", self.rush_best),
+            format!("lang={}", self.lang),
             format!("packs={}", join(&[self.sounds_owned, self.pack as u32])),
             format!("shop={}", join(&[self.gift_day, self.ad_day, self.ads_today, self.ads_watched])),
             format!("interest={}", join(&self.interest)),
@@ -415,6 +420,7 @@ impl Save {
                 }
                 ("daily", &[day, streak]) => (save.daily_day, save.streak) = (day, streak),
                 ("rush", &[best]) => save.rush_best = best,
+                ("lang", &[lang]) if lang <= 7 => save.lang = lang,
                 _ => {}
             }
         }

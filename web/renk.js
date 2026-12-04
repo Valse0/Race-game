@@ -1,6 +1,97 @@
 // Tint Town web eklentisi: tarayıcıda üretilen sesler, kayıt, tarih, sayfa rengi.
 (function () {
   "use strict";
+  // Destek kartı ve rapor kutusu metinleri; sıra src/i18n.rs içindeki Lang ile aynıdır.
+  var TEXT = [
+    {
+      "title": "Tek kişi yaptı",
+      "text": "Tint Town'ı tek başıma, severek yaptım. Beğendiysen destek olabilir ya da fikrini söyleyebilirsin.",
+      "kofi": "KO-FI'DE DESTEK OL",
+      "survey": "ANKETİ DOLDUR",
+      "close": "KAPAT",
+      "copy": "Kopyala",
+      "copied": "Kopyalandı",
+      "select": "Metni seçip kopyala",
+      "share": "Paylaş"
+    },
+    {
+      "title": "Made by one person",
+      "text": "I made Tint Town on my own, with love. If you liked it, you can support me or tell me what you think.",
+      "kofi": "SUPPORT ON KO-FI",
+      "survey": "TAKE THE SURVEY",
+      "close": "CLOSE",
+      "copy": "Copy",
+      "copied": "Copied",
+      "select": "Select the text and copy it",
+      "share": "Share"
+    },
+    {
+      "title": "Hecho por una sola persona",
+      "text": "Hice Tint Town yo solo, con cariño. Si te gustó, puedes apoyarme o decirme qué piensas.",
+      "kofi": "APOYAR EN KO-FI",
+      "survey": "RESPONDER LA ENCUESTA",
+      "close": "CERRAR",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "select": "Selecciona el texto y cópialo",
+      "share": "Compartir"
+    },
+    {
+      "title": "एक अकेले इंसान ने बनाया",
+      "text": "मैंने Tint Town अकेले, प्यार से बनाया। अगर पसंद आया तो मेरा साथ दे सकते हैं या अपनी राय बता सकते हैं।",
+      "kofi": "KO-FI पर साथ दें",
+      "survey": "सर्वे भरें",
+      "close": "बंद करें",
+      "copy": "कॉपी करें",
+      "copied": "कॉपी हो गया",
+      "select": "टेक्स्ट चुनकर कॉपी करें",
+      "share": "शेयर करें"
+    },
+    {
+      "title": "Feito por uma pessoa só",
+      "text": "Fiz o Tint Town sozinho, com carinho. Se gostou, você pode me apoiar ou dizer o que acha.",
+      "kofi": "APOIAR NO KO-FI",
+      "survey": "RESPONDER À PESQUISA",
+      "close": "FECHAR",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "select": "Selecione o texto e copie",
+      "share": "Compartilhar"
+    },
+    {
+      "title": "Dibuat satu orang",
+      "text": "Aku membuat Tint Town sendirian, dengan sepenuh hati. Kalau suka, kamu bisa mendukungku atau bilang pendapatmu.",
+      "kofi": "DUKUNG DI KO-FI",
+      "survey": "ISI SURVEI",
+      "close": "TUTUP",
+      "copy": "Salin",
+      "copied": "Tersalin",
+      "select": "Pilih teks lalu salin",
+      "share": "Bagikan"
+    },
+    {
+      "title": "Do một người làm",
+      "text": "Tôi làm Tint Town một mình, bằng cả tình yêu. Nếu thích, bạn có thể ủng hộ hoặc cho tôi biết ý kiến.",
+      "kofi": "ỦNG HỘ TRÊN KO-FI",
+      "survey": "LÀM KHẢO SÁT",
+      "close": "ĐÓNG",
+      "copy": "Sao chép",
+      "copied": "Đã sao chép",
+      "select": "Chọn văn bản rồi sao chép",
+      "share": "Chia sẻ"
+    }
+  ];
+  var lang = 0;
+  var LOCALES = ["tr", "en", "es", "hi", "pt", "id", "vi"];
+  // Düğme metinleri tabloda BÜYÜK HARFLİ; sayfada cümle biçimine çevrilir.
+  function tx(key) {
+    var value = (TEXT[lang] || TEXT[1])[key];
+    if (key === "kofi" || key === "survey" || key === "close") {
+      if (lang !== 3) value = value.charAt(0) + value.slice(1).toLocaleLowerCase(LOCALES[lang] || "en");
+    }
+    return value;
+  }
+
   var KEY = "renk-turu";
   var ctx = null, master = null, hiss = null;
   var soundOn = true, musicOn = true;
@@ -166,19 +257,19 @@
       b.onclick = function () { if (Date.now() - opened > 400) action(b); };
       card.appendChild(b);
     }
-    button("Kopyala", function (b) {
+    button(tx("copy"), function (b) {
       function fallback() {
         area.select();
-        b.textContent = document.execCommand("copy") ? "Kopyalandı" : "Metni seçip kopyala";
+        b.textContent = document.execCommand("copy") ? tx("copied") : tx("select");
       }
       if (navigator.clipboard) {
-        navigator.clipboard.writeText(text).then(function () { b.textContent = "Kopyalandı"; }, fallback);
+        navigator.clipboard.writeText(text).then(function () { b.textContent = tx("copied"); }, fallback);
       } else fallback();
     });
     if (navigator.share) {
-      button("Paylaş", function () { navigator.share({ text: text }).catch(function () {}); });
+      button(tx("share"), function () { navigator.share({ text: text }).catch(function () {}); });
     }
-    button("Kapat", function () { box.remove(); });
+    button(tx("close"), function () { box.remove(); });
     box.appendChild(card);
     document.body.appendChild(box);
   }
@@ -201,10 +292,10 @@
     heart.textContent = "\u2665";
     heart.style.cssText = "font-size:44px;line-height:1;color:#f2709c";
     var title = document.createElement("div");
-    title.textContent = "Tek ki\u015fi yapt\u0131";
+    title.textContent = tx("title");
     title.style.cssText = "font-size:22px;font-weight:700";
     var text = document.createElement("div");
-    text.textContent = "Tint Town\u2019\u0131 tek ba\u015f\u0131ma, severek yapt\u0131m. Be\u011fendiysen destek olabilir ya da fikrini s\u00f6yleyebilirsin.";
+    text.textContent = tx("text");
     text.style.cssText = "font-size:15px;line-height:1.45;opacity:.75";
     card.appendChild(heart);
     card.appendChild(title);
@@ -220,10 +311,10 @@
         "background:" + (dark ? "#2d2a52" : "#e9e6f7") + ";color:inherit");
       card.appendChild(a);
     }
-    link("Ko-fi\u2019de destek ol", "https://ko-fi.com/hepyek", true);
-    link("Anketi doldur", "https://tally.so/r/aO9QkW", false);
+    link(tx("kofi"), "https://ko-fi.com/hepyek", true);
+    link(tx("survey"), "https://tally.so/r/aO9QkW", false);
     var close = document.createElement("button");
-    close.textContent = "Kapat";
+    close.textContent = tx("close");
     close.style.cssText = "font-size:15px;padding:10px;border:0;background:none;color:inherit;opacity:.7";
     close.onclick = function () { if (Date.now() - opened > 400) box.remove(); };
     card.appendChild(close);
@@ -295,6 +386,12 @@
       new Uint8Array(wasm_memory.buffer, ptr, bytes.length).set(bytes);
       return bytes.length;
     };
+    env.renk_locale = function (ptr, cap) {
+      var tag = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+      var bytes = new TextEncoder().encode(tag).subarray(0, cap);
+      new Uint8Array(wasm_memory.buffer, ptr, bytes.length).set(bytes);
+      return bytes.length;
+    };
     env.renk_today = function () {
       var now = new Date();
       return Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000);
@@ -307,7 +404,7 @@
       for (var i = 0; i < 6; i++) PACKS[id](NOTES[TUNE[i]], i * 0.14);
     };
     env.renk_engine = setEngine;
-    env.renk_support = function () { showSupport(); };
+    env.renk_support = function (l) { lang = l; showSupport(); };
     env.renk_report = function (ptr, len) {
       showReport(new TextDecoder().decode(new Uint8Array(wasm_memory.buffer, ptr, len)));
     };

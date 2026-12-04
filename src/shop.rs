@@ -1,6 +1,7 @@
 //! Mağaza: tek kaydırmalı sayfa. Bölümler sırayla gelir; en altta ücretsiz damla
 //! (günlük hediye ve ödüllü reklam) vardır, böylece önce tüm teklifler görülür.
 use macroquad::prelude::*;
+use race_game::i18n::tf;
 use race_game::game::Car;
 use race_game::meta::{Joker, Save, Shelf, AD_DROPS, BUNDLES, DAILY_GIFT, PRODUCTS};
 
@@ -243,7 +244,7 @@ fn jokers(ui: &mut Ui, save: &mut Save, toast: &mut Toast, top: f32) -> f32 {
         draw_icon(ui.canvas, icon, vec2(66.0, y - 28.0), 1.3, ink);
         ui.canvas.text_left(joker.name(), vec2(104.0, y - 21.0), 21.0, ink, Weight::Bold);
         ui.canvas.text_left(joker.about(), vec2(42.0, y + 16.0), 15.0, soft, Weight::Light);
-        let owned = format!("Sende: {}", save.jokers[joker as usize]);
+        let owned = tf("Sende: {}", &[&save.jokers[joker as usize]]);
         ui.canvas.text_left(&owned, vec2(42.0, y + 46.0), 15.0, ink, Weight::Bold);
         let at = area(386.0, y + 38.0, 112.0, 42.0);
         if price_button(ui, at, joker.price(), save.drops >= joker.price()) {
@@ -269,10 +270,10 @@ fn bundles(ui: &mut Ui, save: &mut Save, toast: &mut Toast, top: f32) -> f32 {
         ui.canvas.text(&each.to_string(), vec2(78.0, y + 9.0), 28.0, ink, Weight::Bold);
         let name = if i == 0 { "Joker Paketi" } else { "Büyük Joker Paketi" };
         ui.canvas.text_left(name, vec2(118.0, y - 8.0), 18.0, ink, Weight::Bold);
-        ui.canvas.text_left(&format!("Her jokerden {each} tane"), vec2(118.0, y + 14.0), 13.0, soft, Weight::Light);
+        ui.canvas.text_left(&tf("Her jokerden {} tane", &[&each]), vec2(118.0, y + 14.0), 13.0, soft, Weight::Light);
         let full = single * each;
         let off = (full - price) * 100 / full;
-        badge(ui.canvas, vec2(128.0, y + 36.0), &format!("-%{off}"), ROSE, WHITE);
+        badge(ui.canvas, vec2(128.0, y + 36.0), &tf("-%{}", &[&off]), ROSE, WHITE);
         if price_button(ui, area(386.0, y, 112.0, 44.0), price, save.drops >= price) {
             if save.buy_bundle(i) {
                 platform::sound(Sfx::Coin, 0);
@@ -319,7 +320,7 @@ fn free_drops(ui: &mut Ui, save: &mut Save, toast: &mut Toast, nav: &mut Option<
 
     let y = top + 76.0;
     let ready = save.gift_ready(today);
-    let about = if ready { format!("+{DAILY_GIFT} damla seni bekliyor") } else { "Yarın yine gel".to_owned() };
+    let about = if ready { tf("+{} damla seni bekliyor", &[&DAILY_GIFT]) } else { "Yarın yine gel".to_owned() };
     card_row(ui, y, "Günlük hediye", &about);
     let at = area(386.0, y, 112.0, 44.0);
     if ready {
@@ -333,7 +334,7 @@ fn free_drops(ui: &mut Ui, save: &mut Save, toast: &mut Toast, nav: &mut Option<
 
     let y = y + 96.0;
     let left = save.ads_left(today);
-    card_row(ui, y, "Reklam izle", &format!("+{AD_DROPS} damla · bugün {left} hakkın var"));
+    card_row(ui, y, "Reklam izle", &tf("+{} damla · bugün {} hakkın var", &[&AD_DROPS, &left]));
     if ui.button(area(386.0, y, 112.0, 44.0), "İZLE", left > 0) {
         if left > 0 {
             *nav = Some(Nav::Ad(Purpose::Shop));

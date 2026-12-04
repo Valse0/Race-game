@@ -4,6 +4,7 @@ mod draw;
 mod platform;
 mod play;
 mod scene;
+mod shaped;
 mod screens;
 mod shop;
 mod theme;
@@ -67,6 +68,7 @@ async fn main() {
     let mut page = 0;
     let mut ad: Option<Ad> = None;
     let mut support = false;
+    let system_lang = race_game::i18n::detect(&platform::locale());
 
     loop {
         if stored.as_ref() != Some(&save) {
@@ -79,6 +81,10 @@ async fn main() {
             stored = Some(save.clone());
         }
 
+        race_game::i18n::set(match save.lang {
+            0 => system_lang,
+            n => race_game::i18n::Lang::from_index(n as usize - 1),
+        });
         canvas.fit();
         let now = get_time() as f32;
         // Sekme arka plandayken biriken süre arabaları sıçratmasın.

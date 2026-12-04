@@ -4,6 +4,8 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 
 use macroquad::prelude::*;
 
+use race_game::i18n::{self, Lang};
+use crate::shaped::{needs_shaping, Shaper};
 use crate::theme::Theme;
 
 pub const WIDTH: f32 = 480.0;
@@ -22,6 +24,10 @@ pub struct Canvas {
     view: Cell<(Vec2, f32)>,
     light: Font,
     bold: Font,
+    /// Vietnamca yığılmış aksanlar için Noto Sans.
+    wide_light: Font,
+    wide_bold: Font,
+    shaper: Shaper,
 }
 
 /// Döndürülmüş, köşeleri yuvarlak dikdörtgenin köşe noktaları.
@@ -69,6 +75,9 @@ impl Canvas {
             view: Cell::new((Vec2::ZERO, 1.0)),
             light: load(include_bytes!("../assets/DMSans-Light.ttf")),
             bold: load(include_bytes!("../assets/DMSans-Bold.ttf")),
+            wide_light: load(include_bytes!("../assets/NotoSans-Regular.ttf")),
+            wide_bold: load(include_bytes!("../assets/NotoSans-Bold.ttf")),
+            shaper: Shaper::new(),
         }
     }
 
@@ -260,9 +269,11 @@ impl Canvas {
     }
 
     fn font(&self, weight: Weight) -> &Font {
-        match weight {
-            Weight::Light => &self.light,
-            Weight::Bold => &self.bold,
+        match (weight, i18n::current() == Lang::Vi) {
+            (Weight::Light, false) => &self.light,
+            (Weight::Bold, false) => &self.bold,
+            (Weight::Light, true) => &self.wide_light,
+            (Weight::Bold, true) => &self.wide_bold,
         }
     }
 
@@ -271,30 +282,52 @@ impl Canvas {
     }
 
     pub fn width_of(&self, text: &str, size: f32, weight: Weight) -> f32 {
+        let text = i18n::translate(text);
+        if needs_shaping(text) {
+            let line = self.shaper.line(text, self.size(size), weight == Weight::Bold);
+            return line.width / (self.scale * self.view.get().1);
+        }
         let pixels = measure_text(text, Some(self.font(weight)), self.size(size), 1.0).width;
         pixels / (self.scale * self.view.get().1)
     }
 
     /// `at`: yazının sol ucu ve taban çizgisi.
     pub fn text_left(&self, text: &str, at: Vec2, size: f32, color: Color, weight: Weight) {
+        let text = i18n::translate(text);
         let p = self.screen(at);
+        if needs_shaping(text) {
+            self.shaper.line(text, self.size(size), weight == Weight::Bold).draw(p.x, p.y, color);
+            return;
+        }
         let params = TextParams { font: Some(self.font(weight)), font_size: self.size(size), color, ..Default::default() };
         draw_text_ex(text, p.x, p.y, params);
     }
 
     /// `at`: yazının ortası ve taban çizgisi.
     pub fn text(&self, text: &str, at: Vec2, size: f32, color: Color, weight: Weight) {
+        // Uzun çeviriler ekrana sığsın diye küçülür.
+        let full = self.width_of(text, size, weight);
+        let size = if full > WIDTH - 32.0 { size * (WIDTH - 32.0) / full } else { size };
         let width = self.width_of(text, size, weight);
         self.text_left(text, at - vec2(width / 2.0, 0.0), size, color, weight);
     }
 
     pub fn spaced_width(&self, text: &str, size: f32, spacing: f32, weight: Weight) -> f32 {
+        let text = i18n::translate(text);
+        if needs_shaping(text) {
+            return self.width_of(text, size, weight);
+        }
         let letters: f32 = text.chars().map(|c| self.width_of(&c.to_string(), size, weight)).sum();
         letters + spacing * text.chars().count().saturating_sub(1) as f32
     }
 
     /// Harf aralıklı yazı; `at` sol uç ve taban çizgisi.
     pub fn spaced(&self, text: &str, at: Vec2, size: f32, spacing: f32, color: Color, weight: Weight) {
+        let text = i18n::translate(text);
+        if needs_shaping(text) {
+            // Harf aralığı Devanagari birleşimlerini bozar.
+            return self.text_left(text, at, size, color, weight);
+        }
         let mut x = at.x;
         for c in text.chars() {
             let letter = c.to_string();

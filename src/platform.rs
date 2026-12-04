@@ -34,7 +34,8 @@ mod imp {
         fn renk_preview(pack: u32);
         fn renk_engine(cars: u32);
         fn renk_report(ptr: *const u8, len: u32);
-        fn renk_support();
+        fn renk_support(lang: u32);
+        fn renk_locale(ptr: *mut u8, cap: u32) -> u32;
     }
 
     /// `web/renk.js` eklentisinin sürüm denetimi.
@@ -86,8 +87,14 @@ mod imp {
     /// Destek kartını sayfa üzerinde açar (iOS bağlantıyı yalnızca gerçek
     /// bir düğme dokunuşuyla açar). `true`: kart web tarafından gösterildi.
     pub fn support() -> bool {
-        unsafe { renk_support() }
+        unsafe { renk_support(race_game::i18n::current().index() as u32) }
         true
+    }
+    /// Tarayıcının dil etiketi (ör. "hi-IN").
+    pub fn locale() -> String {
+        let mut buffer = [0u8; 32];
+        let length = unsafe { renk_locale(buffer.as_mut_ptr(), buffer.len() as u32) } as usize;
+        String::from_utf8_lossy(&buffer[..length.min(buffer.len())]).into_owned()
     }
     pub fn open_url(_: &str) {}
     pub fn ad_request(_: &str) {}
@@ -132,6 +139,31 @@ mod imp {
     pub fn engine(_: usize) {}
     pub fn support() -> bool {
         false
+    }
+    /// Sistem dil etiketi: Android'de sistem özelliklerinden, masaüstünde LANG'dan.
+    pub fn locale() -> String {
+        #[cfg(target_os = "android")]
+        return android_locale();
+        #[cfg(not(target_os = "android"))]
+        std::env::var("TINT_LANG").or_else(|_| std::env::var("LANG")).unwrap_or_default()
+    }
+    #[cfg(target_os = "android")]
+    fn android_locale() -> String {
+        use std::ffi::{c_char, c_int, CStr};
+        extern "C" {
+            fn __system_property_get(name: *const c_char, value: *mut c_char) -> c_int;
+        }
+        for name in [c"persist.sys.locale", c"ro.product.locale"] {
+            let mut value = [0 as c_char; 92];
+            let length = unsafe { __system_property_get(name.as_ptr(), value.as_mut_ptr()) };
+            if length > 0 {
+                let text = unsafe { CStr::from_ptr(value.as_ptr()) }.to_string_lossy().into_owned();
+                if !text.is_empty() {
+                    return text;
+                }
+            }
+        }
+        String::new()
     }
     /// Bağlantıyı sistemin tarayıcısında açar.
     pub fn open_url(url: &str) {
@@ -312,8 +344,8 @@ mod imp {
     pub fn report(text: &str) -> &'static str {
         let file = path().with_file_name("tint-town-rapor.txt");
         match std::fs::write(file, text) {
-            Ok(()) => "Rapor dosyaya yazıldı.",
-            Err(_) => "Rapor yazılamadı.",
+            Ok(()) => race_game::i18n::t("Rapor dosyaya yazıldı."),
+            Err(_) => race_game::i18n::t("Rapor yazılamadı."),
         }
     }
 }

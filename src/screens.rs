@@ -1,5 +1,6 @@
 //! Ana menü, bölüm haritası, albüm, mağaza ve ayarlar.
 use macroquad::prelude::*;
+use race_game::i18n::{self, tf};
 use race_game::game::{Game, Status};
 use race_game::levels::{self, COUNT, LEVELS};
 use race_game::meta::Save;
@@ -103,7 +104,7 @@ pub fn home(ui: &mut Ui, save: &mut Save, demo: &Demo) -> Option<Nav> {
     ui.canvas.soft_shadow(main.0, main.1, 26.0, 24.0, vec2(0.0, 10.0), ui.theme.shadow);
     ui.canvas.shade_rect(main.0, main.1, 26.0, mix(fill, WHITE, 0.16), fill);
     ui.canvas.spaced_center("YOLCULUK", vec2(240.0, 483.0), 24.0, 5.0, text, Weight::Bold);
-    let sub = format!("Bölüm {} · {}", next + 1, LEVELS[next].name);
+    let sub = tf("Bölüm {} · {}", &[&(next + 1), &LEVELS[next].name]);
     ui.canvas.text(&sub, vec2(240.0, 509.0), 15.0, fade(text, 0.75), Weight::Light);
     // Sağdaki kareler bölüm haritasını açar; ana düğmeden önce bakılmalı.
     if ui.hit(area(420.0, 488.0, 66.0, 74.0)) {
@@ -133,7 +134,7 @@ pub fn home(ui: &mut Ui, save: &mut Save, demo: &Demo) -> Option<Nav> {
     ui.canvas.text(status, vec2(132.0, 625.0), 13.0, soft, Weight::Light);
     let streak = save.streak(today);
     if streak > 0 {
-        badge(ui.canvas, vec2(214.0, 552.0), &format!("{streak} gün"), ROSE, WHITE);
+        badge(ui.canvas, vec2(214.0, 552.0), &tf("{} gün", &[&streak]), ROSE, WHITE);
     }
     if done {
         draw_icon(ui.canvas, Icon::Check, vec2(52.0, 564.0), 0.9, hex(0x2FB394));
@@ -144,7 +145,7 @@ pub fn home(ui: &mut Ui, save: &mut Save, demo: &Demo) -> Option<Nav> {
     }
     draw_icon(ui.canvas, Icon::Clock, vec2(348.0, 566.0), 1.15, ink);
     ui.canvas.text("TRAFİK SAATİ", vec2(348.0, 604.0), 15.0, ink, Weight::Bold);
-    let best = if save.rush_best > 0 { format!("Rekor: {} çini", save.rush_best) } else { "Süreye karşı boya".into() };
+    let best = if save.rush_best > 0 { tf("Rekor: {} çini", &[&save.rush_best]) } else { "Süreye karşı boya".into() };
     ui.canvas.text(&best, vec2(348.0, 625.0), 13.0, soft, Weight::Light);
 
     let zen = area(240.0, 692.0, 432.0, 58.0);
@@ -153,7 +154,8 @@ pub fn home(ui: &mut Ui, save: &mut Save, demo: &Demo) -> Option<Nav> {
     }
     draw_icon(ui.canvas, Icon::Leaf, vec2(112.0, 692.0), 1.0, ink);
     ui.canvas.text_left("SAKİN MOD", vec2(134.0, 697.0), 15.0, ink, Weight::Bold);
-    ui.canvas.text_left("kaybetmek yok", vec2(256.0, 697.0), 14.0, soft, Weight::Light);
+    let label_width = ui.canvas.width_of("SAKİN MOD", 15.0, Weight::Bold);
+    ui.canvas.text_left("kaybetmek yok", vec2(134.0 + label_width + 12.0, 697.0), 14.0, soft, Weight::Light);
 
     // Hediye bekliyorsa mağaza doğrudan o sekmeyle açılır.
     let gift = save.gift_ready(today);
@@ -223,7 +225,7 @@ pub fn map(ui: &mut Ui, save: &Save, zen: bool, page: &mut usize) -> Option<Nav>
     let about = if zen {
         "Kaybetmek yok. Sadece boya.".to_owned()
     } else {
-        format!("{COUNT} durak, her biri bir kartpostal")
+        tf("{} durak, her biri bir kartpostal", &[&COUNT])
     };
     ui.canvas.text(&about, vec2(240.0, 96.0), 15.0, soft, Weight::Light);
     pager(ui, page);
@@ -276,9 +278,9 @@ pub fn album(ui: &mut Ui, save: &Save, open: Option<usize>, page: &mut usize) ->
     let about = if have == COUNT {
         "Bütün kartpostallar sende!".to_owned()
     } else if have >= COUNT / 5 * 5 {
-        format!("{have}/{COUNT} kartpostal")
+        tf("{}/{} kartpostal", &[&have, &COUNT])
     } else {
-        format!("{have}/{COUNT} kartpostal · armağana {} kaldı", 5 - have % 5)
+        tf("{}/{} kartpostal · armağana {} kaldı", &[&have, &COUNT, &(5 - have % 5)])
     };
     ui.canvas.text(&about, vec2(240.0, 96.0), 15.0, soft, Weight::Light);
     pager(ui, page);
@@ -379,16 +381,26 @@ pub fn settings(ui: &mut Ui, save: &mut Save, confirm: &mut bool, note: &mut &'s
     let rows: [(&str, &mut bool); 3] =
         [("Ses efektleri", &mut save.sound), ("Fon müziği", &mut save.music), ("Gece görünümü", &mut save.dark)];
     for (i, (label, value)) in rows.into_iter().enumerate() {
-        let y = 146.0 + 76.0 * i as f32;
-        if ui.card(area(240.0, y, 440.0, 64.0), 22.0, None) {
+        let y = 140.0 + 68.0 * i as f32;
+        if ui.card(area(240.0, y, 440.0, 58.0), 22.0, None) {
             *value = !*value;
         }
         ui.canvas.text_left(label, vec2(48.0, y + 6.0), 18.0, ink, Weight::Bold);
         ui.switch(vec2(414.0, y), *value);
     }
+    // Dil: dokundukça sıradaki dile geçer.
+    let y = 140.0 + 68.0 * 3.0;
+    if ui.card(area(240.0, y, 440.0, 58.0), 22.0, None) {
+        let next = (i18n::current().index() + 1) % i18n::ALL.len();
+        save.lang = next as u32 + 1;
+    }
+    ui.canvas.text_left("Dil", vec2(48.0, y + 6.0), 18.0, ink, Weight::Bold);
+    let name = i18n::current().native();
+    let width = ui.canvas.width_of(name, 18.0, Weight::Bold);
+    ui.canvas.text_left(name, vec2(432.0 - width, y + 6.0), 18.0, ui.theme.soft, Weight::Bold);
 
-    ui.canvas.glass(&ui.theme, vec2(240.0, 505.0), vec2(440.0, 296.0), 26.0);
-    ui.canvas.spaced_center("NASIL OYNANIR?", vec2(240.0, 390.0), 15.0, 3.0, ink, Weight::Bold);
+    ui.canvas.glass(&ui.theme, vec2(240.0, 523.0), vec2(440.0, 270.0), 26.0);
+    ui.canvas.spaced_center("NASIL OYNANIR?", vec2(240.0, 413.0), 15.0, 3.0, ink, Weight::Bold);
     let lines = [
         "Öndeki arabaya dokun, şehrin çevresini dönsün.",
         "Yalnızca önü açık, kendi rengindeki binayı boyar.",
@@ -402,7 +414,7 @@ pub fn settings(ui: &mut Ui, save: &mut Save, confirm: &mut bool, note: &mut &'s
         "Yağmur: cepteki arabanın boyası şehre yağar.",
     ];
     for (i, line) in lines.into_iter().enumerate() {
-        ui.canvas.text(line, vec2(240.0, 420.0 + 23.5 * i as f32), 15.0, ink, Weight::Light);
+        ui.canvas.text(line, vec2(240.0, 441.0 + 22.0 * i as f32), 14.5, ink, Weight::Light);
     }
 
     if ui.button(area(240.0, 692.0, 320.0, 50.0), "TEST RAPORUNU GÖSTER", true) {

@@ -5,7 +5,9 @@ edition = "2021"
 description = "Tint Town: gri şehri boyayan arabalar"
 
 [dependencies]
+fontdue = "0.9"
 macroquad = "0.4"
+rustybuzz = "0.20"
 
 [profile.release]
 opt-level = "z"

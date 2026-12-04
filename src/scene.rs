@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use macroquad::prelude::*;
+use race_game::i18n::tf;
 use race_game::game::{Car, Event, Game, Status, Tap, Track, LOOP_LIMIT};
 
 use crate::draw::{fade, hex, mix, round_points, Canvas, Weight, HEIGHT, WIDTH};
@@ -604,12 +605,12 @@ pub fn draw_dock(canvas: &Canvas, theme: &Theme, skin: usize, game: &Game, fx: &
     let pulse = 0.5 + 0.5 * (now * 7.0).sin();
 
     // Yoldaki arabaların yeri de dolu sayılır.
-    let label = format!("CEP {}/{capacity}", capacity - game.free_slots());
+    let label = tf("CEP {}/{}", &[&(capacity - game.free_slots()), &capacity]);
     let warn = if full { mix(theme.soft, ROSE, 0.5 + pulse / 2.0) } else { theme.soft };
     let width = canvas.spaced_width(&label, 13.0, 2.0, Weight::Bold);
     let left = pocket_center(0, capacity.max(5)).x - 30.0;
     canvas.spaced(&label, vec2(left, LABEL_Y), 13.0, 2.0, warn, Weight::Bold);
-    let loops = format!("DÖNGÜ {}/{LOOP_LIMIT}", game.runners.len());
+    let loops = tf("DÖNGÜ {}/{}", &[&game.runners.len(), &LOOP_LIMIT]);
     let other = canvas.spaced_width(&loops, 13.0, 2.0, Weight::Bold);
     canvas.spaced(&loops, vec2((WIDTH - left - other).max(left + width), LABEL_Y), 13.0, 2.0, theme.soft, Weight::Bold);
 

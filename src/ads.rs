@@ -158,3 +158,8 @@ impl Ad {
         None
     }
 }
+
+/// Gerçek reklam yalnızca Android'de oynar; diğer yerlerde sahte test reklamı gösterilir.
+pub fn test_ads() -> bool {
+    !cfg!(target_os = "android")
+}
