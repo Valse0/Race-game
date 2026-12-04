@@ -117,8 +117,18 @@ mod imp {
         }
     }
 
-    pub fn sound(_: Sfx, _: u32) {}
-    pub fn audio(_: bool, _: bool) {}
+    pub fn sound(sfx: Sfx, step: u32) {
+        #[cfg(target_os = "android")]
+        crate::audio::sound(sfx as usize, step);
+        #[cfg(not(target_os = "android"))]
+        let _ = (sfx, step);
+    }
+    pub fn audio(sound: bool, music: bool) {
+        #[cfg(target_os = "android")]
+        crate::audio::set_audio(sound, music);
+        #[cfg(not(target_os = "android"))]
+        let _ = (sound, music);
+    }
     pub fn store(text: &str) {
         let path = path();
         if let Some(folder) = path.parent() {
@@ -134,9 +144,24 @@ mod imp {
         since.map_or(0, |d| (d.as_secs() / 86_400) as u32)
     }
     pub fn theme(_: bool) {}
-    pub fn pack(_: usize) {}
-    pub fn preview(_: usize) {}
-    pub fn engine(_: usize) {}
+    pub fn pack(pack: usize) {
+        #[cfg(target_os = "android")]
+        crate::audio::set_pack(pack);
+        #[cfg(not(target_os = "android"))]
+        let _ = pack;
+    }
+    pub fn preview(pack: usize) {
+        #[cfg(target_os = "android")]
+        crate::audio::preview(pack);
+        #[cfg(not(target_os = "android"))]
+        let _ = pack;
+    }
+    pub fn engine(cars: usize) {
+        #[cfg(target_os = "android")]
+        crate::audio::engine(cars);
+        #[cfg(not(target_os = "android"))]
+        let _ = cars;
+    }
     pub fn support() -> bool {
         false
     }
